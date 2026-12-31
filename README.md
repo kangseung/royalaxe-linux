@@ -42,6 +42,10 @@ macOS 包是 Electron 应用加一个 x86_64 Mach-O 的 Rust `iot_driver`，渲�
 `/dev/hidraw*` 的权限。程序只监听 `127.0.0.1`，不访问网络或上传遥测。
 
 ```bash
+# 在发布页下载对应架构的 royalaxe-linux-<arch>.tar.gz 后：
+tar -xzf royalaxe-linux-amd64.tar.gz
+cd royalaxe-linux-amd64
+
 # 1. 安装本仓库提供的 udev 规则（只匹配 ROYALAXE 的已知 VID/PID）
 sudo install -Dm644 contrib/99-royalaxe.rules /etc/udev/rules.d/99-royalaxe.rules
 sudo udevadm control --reload-rules
@@ -49,15 +53,15 @@ sudo udevadm trigger --subsystem-match=hidraw
 # 然后重新插拔键盘 / 2.4G 接收器
 
 # 2. 看是否能识别到配置接口
-./royalaxe-linux-amd64 devices
+./royalaxe devices
 
 # 3. 只读探测（指定 devices 输出里的 hidraw 名称）
-./royalaxe-linux-amd64 probe --device hidraw2
+./royalaxe probe --device hidraw2
 
 # 4. 打开本地仪表盘，默认 http://127.0.0.1:8787/
-./royalaxe-linux-amd64 serve
+./royalaxe serve
 # 不想自动开浏览器：
-./royalaxe-linux-amd64 serve --no-open
+./royalaxe serve --no-open
 ```
 
 从源码构建和测试：
@@ -72,6 +76,9 @@ make linux-arm64 VERSION=0.1.0
 `make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.1.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
+
+（源码构建产物名带架构后缀，例如 `dist/royalaxe-linux-amd64`；发布 tar.gz 内统一叫
+`royalaxe`。上面快速开始使用的是后者。）
 
 ## 已覆盖的硬件家族
 
@@ -121,8 +128,8 @@ docs/                    静态分析、协议、支持列表与安全说明
 ## 实机验证时要收集什么
 
 请把键盘切到 USB 有线或 2.4G，并**关闭官方客户端**。先运行
-`./royalaxe-linux-amd64 devices --json`，再运行
-`./royalaxe-linux-amd64 probe --device hidrawN --json > snapshot.json`。
+`./royalaxe devices --json`，再运行
+`./royalaxe probe --device hidrawN --json > snapshot.json`。
 仪表盘的“下载 JSON”会导出同一份只读快照。
 
 需要重点观察：
