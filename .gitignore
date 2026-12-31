@@ -1,0 +1,7 @@
+/dist/
+/coverage.out
+/.idea/
+/.vscode/
+*.exe
+*.test
+*.out

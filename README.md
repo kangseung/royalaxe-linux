@@ -1,0 +1,145 @@
+# ROYALAXE Linux
+
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.1.0 只读预览**：
+不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
+本机回环地址提供一个网页仪表盘。
+
+> [!IMPORTANT]
+> 这是社区自制的互操作性项目，与 ROYALAXE / 御斧、荣源没有任何关联。
+> 本仓库不包含原厂客户端、图片、字体、固件或反编译源码；请先阅读
+> [CLEAN_ROOM_NOTES.md](docs/CLEAN_ROOM_NOTES.md) 和 [NOTICE.md](NOTICE.md)。
+
+![ROYALAXE Linux 仪表盘界面示意（模拟数据，非真机读数）](docs/preview.png)
+
+*上图是用模拟数据渲染的界面示意，不代表已连接真实键盘。*
+
+## 当前进度
+
+| 能力 | 状态 |
+| --- | --- |
+| 发现 ROYALAXE 的 vendor HID 配置接口 | 已实现 |
+| 只读：固件、电量、回报率、配置档、键盘选项 | 已实现并通过协议级单测；**尚无实机验证** |
+| 只读：主灯、侧灯当前模式 / 速度 / 亮度 / 颜色 | 已实现并通过协议级单测；**尚无实机验证** |
+| Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
+| 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
+| 修改灯效、改键、宏、屏幕、刷新率 | **尚未实现**，不会在这个预览版里偷偷发送 SET 命令 |
+| 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，也不在本次只读里程碑内 |
+
+“已实现”指代码和协议测试已经完成；我还没有在实物 E75 / XL98 上读过一条真实应答。
+因此当前版本应视为**待硬件验证的协议探针和界面骨架**，不是完整替代品。
+
+## 为什么重写而不是把 Mac 版搬过来
+
+macOS 包是 Electron 应用加一个 x86_64 Mach-O 的 Rust `iot_driver`，渲染层通过
+`127.0.0.1:3814` 的 gRPC 让驱动代发 64 字节 HID Feature Report。它没有 Linux
+分支；而把 Electron 壳、原生依赖、厂商前端和素材直接打包进 GitHub，既难维护，
+也会把厂商的代码与素材一起公开。这个项目只保留可公开的协议事实，传输层和界面
+全部重新编写。更完整的静态分析见 [docs/STATIC_ANALYSIS.md](docs/STATIC_ANALYSIS.md)。
+
+## 快速开始
+
+要求：Linux x86_64 或 arm64，内核已启用 `CONFIG_HIDRAW`；需要能读取
+`/dev/hidraw*` 的权限。程序只监听 `127.0.0.1`，不访问网络或上传遥测。
+
+```bash
+# 1. 安装本仓库提供的 udev 规则（只匹配 ROYALAXE 的已知 VID/PID）
+sudo install -Dm644 contrib/99-royalaxe.rules /etc/udev/rules.d/99-royalaxe.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hidraw
+# 然后重新插拔键盘 / 2.4G 接收器
+
+# 2. 看是否能识别到配置接口
+./royalaxe-linux-amd64 devices
+
+# 3. 只读探测（指定 devices 输出里的 hidraw 名称）
+./royalaxe-linux-amd64 probe --device hidraw2
+
+# 4. 打开本地仪表盘，默认 http://127.0.0.1:8787/
+./royalaxe-linux-amd64 serve
+# 不想自动开浏览器：
+./royalaxe-linux-amd64 serve --no-open
+```
+
+从源码构建和测试：
+
+```bash
+go test ./...
+go vet ./...
+make linux-amd64 VERSION=0.1.0
+make linux-arm64 VERSION=0.1.0
+```
+
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.1.0` 标签后，由
+[.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
+并创建一个 prerelease。
+
+## 已覆盖的硬件家族
+
+从官方 macOS 客户端的 ROYALAXE 设备表恢复了 17 个型号 ID / 32 个
+(型号 ID, PID) 组合，包含 E75、XL98、D98、AL98、Y98、L98、L75、Y87、Y68、
+A98、F75、K68 等。`GET_INFOR (0x8f)` 的返回 ID 决定实际型号；仅看 PID 不够，
+因为多个型号共用 PID。完整表见 [docs/DEVICE_SUPPORT.md](docs/DEVICE_SUPPORT.md)。
+
+目前重点目标是 **E75 和 XL98**：Windows 安装包的 `Dev/kb` 中只带有这两个
+键盘的配置。它们走同一个 `YC200Common → YC500Common / YC500ROYALAXECommon`
+读取链路；但它们的固件尚未被我实际验证。
+
+另外，Windows `KB.ini` 中 E75 的 USB 有线 VID/PID 是 `0x1ca6:0x4e01`，这与
+macOS 支持表的 `0x3151:0x401x` 不同。这个有线入口暂时列为实验候选，不能保证
+能读出数据。蓝牙和不在型号表里的贴牌固件不在当前范围内。
+
+## 这个只读预览到底发送什么
+
+只发送下列 GET 命令：
+
+`GET_INFOR 0x8f`、`GET_REV 0x80`、`GET_PROFILE 0x85`、`GET_BATTERY 0x83`、
+`GET_REPORT 0x84`、`GET_KBOPTION 0x86`、`GET_LEDPARAM 0x87`、`GET_SLEDPARAM 0x88`。
+
+每条命令是 64 字节 Feature Report payload，由内核加上 report ID 0；校验和放在
+byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回声等于命令码的
+应答。`probe` 与仪表盘的唯一区别是显示格式，它们调用同一个只读函数。
+没有 `SET_*` 命令、没有固件写入、没有设备重置、没有原始写接口。
+
+写入没有开放不是因为界面没做，而是因为公开发表的同系列协议测试（Y98/D98）
+报告过：固件在把设置写入 Flash 时收到后续命令，可能让配置通道卡住，严重时需断电。
+在真实的 E75/XL98 上验证读写时序之前，发送写入命令是不负责任的。
+
+## 项目结构
+
+```text
+cmd/royalaxe/            命令行入口：devices / probe / serve
+internal/devices/        型号 ID、PID 与显示名的可公开事实表
+internal/protocol/       64 字节帧、校验和、Feature Report 会话
+internal/hidraw/         Linux hidraw ioctl 与 HID report descriptor 解析
+internal/probe/          八个只读查询与应答解码（没有 SET）
+internal/web/            嵌入二进制的本地网页仪表盘
+contrib/99-royalaxe.rules  hidraw udev 权限规则
+docs/                    静态分析、协议、支持列表与安全说明
+.github/workflows/       持续集成与标签发布
+```
+
+## 实机验证时要收集什么
+
+请把键盘切到 USB 有线或 2.4G，并**关闭官方客户端**。先运行
+`./royalaxe-linux-amd64 devices --json`，再运行
+`./royalaxe-linux-amd64 probe --device hidrawN --json > snapshot.json`。
+仪表盘的“下载 JSON”会导出同一份只读快照。
+
+需要重点观察：
+
+- 你的 E75 使用 USB 线时真实枚举是 `0x1ca6:0x4e01` 还是 `0x3151:...`；
+- `GET_INFOR` 返回的型号 ID 是否与 `1784 (E75) / 932 或 1954 (XL98)` 匹配；
+- 哪些 GET 命令没有回声，或者应答长度/布局不同；
+- 灯效原始模式字节与官方界面显示是否一致；
+- 不发送任何 SET 的情况下，读操作后键盘是否保持正常。
+
+## 许可与安全
+
+- 本项目原创代码与文档采用 [MIT](LICENSE)。
+- 第三方公开参考和完整的 MIT 声明在 [NOTICE.md](NOTICE.md)。
+- 逆向的合法性、原厂 EULA 的限制与商标使用因地区而异；在公开仓库前请阅读
+  [docs/CLEAN_ROOM_NOTES.md](docs/CLEAN_ROOM_NOTES.md)，必要时向厂商取得授权。
+- 本地仪表盘没有登录机制，**只应绑定回环地址**；不要把 `serve` 暴露到公网。
+  安全模型见 [SECURITY.md](SECURITY.md)。
+
+这不是官方 Linux 客户端，也不承诺固件兼容性。先读状态，再谈写入。

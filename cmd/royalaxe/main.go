@@ -1,0 +1,291 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/kangseung/royalaxe-linux/internal/devices"
+	"github.com/kangseung/royalaxe-linux/internal/hidraw"
+	"github.com/kangseung/royalaxe-linux/internal/probe"
+	"github.com/kangseung/royalaxe-linux/internal/web"
+)
+
+var version = "0.1.0-dev"
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	args := os.Args[2:]
+	var err error
+	switch os.Args[1] {
+	case "devices":
+		err = runDevices(args)
+	case "probe":
+		err = runProbe(args)
+	case "serve":
+		err = runServe(args)
+	case "version", "--version", "-V":
+		fmt.Printf("royalaxe-linux %s\n", version)
+	case "help", "--help", "-h":
+		usage()
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", os.Args[1])
+		usage()
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "royalaxe:", err)
+		os.Exit(1)
+	}
+}
+
+func usage() {
+	fmt.Fprintf(os.Stderr, `ROYALAXE Linux %s — read-only keyboard diagnostics
+
+Usage:
+  royalaxe devices [-json]                 List ROYALAXE configuration interfaces
+  royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
+  royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
+                                               Start the local dashboard
+  royalaxe version
+
+This preview is GET-only. It never sends a configuration write command.
+`, version)
+}
+
+type deviceJSON struct {
+	hidraw.DeviceInfo
+	Known     bool     `json:"knownRoyalaxe"`
+	Candidate bool     `json:"candidate"`
+	Hints     []string `json:"modelHints,omitempty"`
+}
+
+func candidateDevices() ([]deviceJSON, error) {
+	all, err := hidraw.Enumerate()
+	if err != nil {
+		return nil, err
+	}
+	var out []deviceJSON
+	for _, info := range all {
+		known := devices.IsKnownOD(info.VendorID, info.ProductID)
+		candidate := known && (!info.DescriptorParsed || info.VendorCollection)
+		if !candidate {
+			continue
+		}
+		hints := devices.HintForPID(info.ProductID)
+		if info.VendorID == devices.E75WiredVendor && info.ProductID == devices.E75WiredPID {
+			hints = []string{"E75（有线，实验性）"}
+		}
+		out = append(out, deviceJSON{DeviceInfo: info, Known: known, Candidate: candidate, Hints: hints})
+	}
+	return out, nil
+}
+
+func runDevices(args []string) error {
+	fs := flag.NewFlagSet("devices", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	items, err := candidateDevices()
+	if err != nil {
+		if errors.Is(err, hidraw.ErrUnsupported) {
+			return fmt.Errorf("%w (this build is %s/%s)", err, runtime.GOOS, runtime.GOARCH)
+		}
+		return err
+	}
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(items)
+	}
+	if len(items) == 0 {
+		fmt.Println("未发现 ROYALAXE 配置接口。")
+		fmt.Println("请用 USB 数据线连接键盘，或插入 2.4G 接收器；关闭官方客户端后重试。")
+		fmt.Println("若设备存在但提示 Permission denied，请安装 contrib/99-royalaxe.rules 并重新插拔。")
+		return nil
+	}
+	for _, it := range items {
+		fmt.Printf("%s  %s  vid=%04x pid=%04x\n", it.Node, it.Name, it.VendorID, it.ProductID)
+		fmt.Printf("  候选型号: %s\n  vendor collection: %v  writable: %v\n", strings.Join(it.Hints, ", "), it.VendorCollection, it.Writable)
+		if it.AccessError != "" {
+			fmt.Printf("  access: %s\n", it.AccessError)
+		}
+	}
+	return nil
+}
+
+func runProbe(args []string) error {
+	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
+	device := fs.String("device", "", "hidraw node name, for example hidraw0")
+	asJSON := fs.Bool("json", false, "emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	items, err := candidateDevices()
+	if err != nil {
+		if errors.Is(err, hidraw.ErrUnsupported) {
+			return fmt.Errorf("%w (this build is %s/%s)", err, runtime.GOOS, runtime.GOARCH)
+		}
+		return err
+	}
+	var chosen *deviceJSON
+	for i := range items {
+		name := filepath.Base(items[i].Node)
+		if *device == "" || *device == name || *device == items[i].Node {
+			chosen = &items[i]
+			break
+		}
+	}
+	if chosen == nil {
+		if *device != "" {
+			return fmt.Errorf("no supported ROYALAXE configuration interface named %q", *device)
+		}
+		return errors.New("未发现 ROYALAXE 配置接口；请检查 USB/2.4G 连接、udev 权限并关闭官方客户端")
+	}
+	dev, err := hidraw.Open(chosen.Node)
+	if err != nil {
+		return err
+	}
+	defer dev.Close()
+	snap := probe.ReadSnapshot(dev)
+	snap.Path = chosen.Node
+	snap.DeviceName = chosen.Name
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(snap)
+	}
+	printSnapshot(snap)
+	return nil
+}
+
+func printSnapshot(s probe.Snapshot) {
+	fmt.Printf("设备: %s (%s)\n", s.Path, s.DeviceName)
+	if s.ModelID != nil {
+		fmt.Printf("型号 ID: %d  =>  %s\n", *s.ModelID, valueOr(s.Model, "未收录（PID 只能给候选提示）"))
+	}
+	if s.FirmwareHex != "" {
+		fmt.Printf("固件: %s\n", s.FirmwareHex)
+	}
+	if s.Battery != nil {
+		fmt.Printf("电量: %d%%  (充电状态字节 %d)\n", s.Battery.Percent, s.Battery.Charging)
+	}
+	if s.Profile != nil {
+		fmt.Printf("配置档: %d\n", *s.Profile)
+	}
+	if s.ReportRate != nil {
+		fmt.Printf("回报率: %d Hz\n", *s.ReportRate)
+	}
+	if s.MainLight != nil {
+		fmt.Printf("主灯: %s, 速度 %d, 亮度 %d, 选项 0x%02x, RGB %s\n", s.MainLight.ModeName, s.MainLight.Speed, s.MainLight.Brightness, s.MainLight.Option, s.MainLight.RGB)
+	}
+	if s.SideLight != nil {
+		fmt.Printf("侧灯: %s, 速度 %d, 亮度 %d, 选项 0x%02x, RGB %s\n", s.SideLight.ModeName, s.SideLight.Speed, s.SideLight.Brightness, s.SideLight.Option, s.SideLight.RGB)
+	}
+	if s.Options != nil {
+		fmt.Printf("键盘选项: 锁 Win=%v 系统模式=%d WASD 互换=%v 关灯=%v 关侧灯=%v Fn 布局=%v 省电=%d\n",
+			s.Options.LockWindows, s.Options.SystemMode, s.Options.SwapWASD, s.Options.LightOff,
+			s.Options.SideLightOff, s.Options.FnLayout, s.Options.PowerSaving)
+	}
+	if len(s.Errors) > 0 {
+		fmt.Println("部分只读查询未返回预期应答:")
+		for _, e := range s.Errors {
+			fmt.Println("  -", e)
+		}
+	}
+	fmt.Println("模式: 只读（未发送任何 SET 命令）")
+}
+
+func valueOr(s, fallback string) string {
+	if s == "" {
+		return fallback
+	}
+	return s
+}
+
+func runServe(args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:8787", "loopback listen address")
+	noOpen := fs.Bool("no-open", false, "do not open the dashboard in a browser")
+	asJSON := fs.Bool("json", false, "print a JSON startup record")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	host, port, err := net.SplitHostPort(*addr)
+	if err != nil {
+		return fmt.Errorf("invalid -addr: %w", err)
+	}
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+		return errors.New("the dashboard only listens on a loopback IP such as 127.0.0.1")
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		return fmt.Errorf("invalid port %q", port)
+	}
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return fmt.Errorf("listen %s: %w", *addr, err)
+	}
+	defer ln.Close()
+	url := "http://" + ln.Addr().String() + "/"
+	if *asJSON {
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": true})
+	} else {
+		fmt.Printf("ROYALAXE Linux %s 只读仪表盘: %s\n", version, url)
+		fmt.Println("按 Ctrl+C 退出。")
+	}
+	server := &http.Server{
+		Handler:           web.New(version),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	errCh := make(chan error, 1)
+	go func() { errCh <- server.Serve(ln) }()
+	if !*noOpen {
+		if err := openBrowser(url); err != nil {
+			fmt.Fprintln(os.Stderr, "royalaxe: 无法自动打开浏览器:", err)
+			fmt.Printf("请手动打开 %s\n", url)
+		}
+	}
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	select {
+	case <-sigCh:
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return server.Shutdown(ctx)
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	}
+}
+
+func openBrowser(url string) error {
+	switch runtime.GOOS {
+	case "linux":
+		return exec.Command("xdg-open", url).Start()
+	case "windows":
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+	case "darwin":
+		return exec.Command("open", url).Start()
+	default:
+		return fmt.Errorf("unsupported operating system %s", runtime.GOOS)
+	}
+}

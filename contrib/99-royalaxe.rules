@@ -1,0 +1,5 @@
+# Allow the locally logged-in desktop user to access ROYALAXE hidraw nodes.
+# This covers the vendor configuration interfaces of the supported families.
+# Replug the keyboard (or reload udev rules) after installing this file.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="401[0158]", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1ca6", ATTRS{idProduct}=="4e01", TAG+="uaccess"

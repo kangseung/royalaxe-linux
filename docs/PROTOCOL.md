@@ -1,0 +1,112 @@
+# ROYALAXE Feature Report 只读协议
+
+本文档只记录这个预览版使用的**读取**协议。写入相关的数据和安全风险在末尾简述，
+但本仓库不实现写入。所有字节值都是十六进制；长度为 64 的 payload 不含 report ID。
+
+## 1. 传输
+
+macOS 官方路径是：
+
+```text
+React UI → 127.0.0.1:3814 gRPC → Rust iot_driver → HIDAPI → Feature Report
+```
+
+本客户端跳过 gRPC，在 Linux 上打开 `/sys/class/hidraw/hidrawN` 对应的
+`/dev/hidrawN`，用 HID raw ioctl 直接收发同样的 Feature Report：
+
+```text
+payload[64] = command, profile, args...
+write buffer[65] = 0x00 || payload          // HIDIOCSFEATURE(65)
+sleep about 8 ms
+read buffer[65] via HIDIOCGFEATURE(65)      // buffer[0] is report ID 0
+response[64] = buffer[1..64]
+```
+
+程序寻找的接口是美国/苹果驱动表中的 vendor collection：
+Usage Page `0xffff`、Usage `2`。当前允许的 VID/PID 见
+[DEVICE_SUPPORT.md](DEVICE_SUPPORT.md)；在 Linux 上还要求这个 HID 节点有该 vendor collection。
+如果 report descriptor 读不到，程序会保留设备为诊断候选，但不会把它当作已验证接口。
+
+所有 GET 查询使用校验和类型 `BIT7 (0)`：`payload[7] = 255 - (sum(payload[0..6]) & 0xff)`。
+官方客户端的 `CheckSumType` 还定义了 `BIT8 (1)` 和 `NONE (2)`；本预览没有发送后两种。
+
+## 2. 只读命令
+
+| 常量 | 命令 | 参数 / 请求 | 应答解码（回声之后） | 置信度 |
+| --- | ---: | --- | --- | --- |
+| `GET_REV` | `0x80` | byte 1 = 0 | `resp[1..2]` little-endian 固件版本 | 官前端 + 公开参考 |
+| `GET_BATTERY` | `0x83` | byte 1 = 0 | `resp[1]` 电量百分比；`resp[2]` 充电状态字节 | 官前端 + Y98/D98 公开实测；状态语义待本机验证 |
+| `GET_REPORT` | `0x84` | byte 1 = 当前 profile | `resp[2]`：1=1000 Hz，2=500，4=250，8=125 | 官前端 |
+| `GET_PROFILE` | `0x85` | byte 1 = 0 | `resp[1]` 当前配置档 | 官前端 |
+| `GET_KBOPTION` | `0x86` | byte 1 = 当前 profile | `resp[2..4]` 见下 | 官前端 |
+| `GET_LEDPARAM` | `0x87` | byte 1 = 0 | `resp[1..7]` 见下 | 官前端 |
+| `GET_SLEDPARAM` | `0x88` | byte 1 = 0 | 与主灯同样布局；部分型号可能不支持 | 官前端 |
+| `GET_INFOR` | `0x8f` | byte 1 = 0 | `resp[1..2]` little-endian 型号 ID | 官前端 + Y98/D98 公开实测 |
+
+`resp[0]` 通常回显命令码。会话层在收到回显前会忽略旧报告并重读，最多等待 400 ms。
+同一固件只保留“最后一条应答”，所以任何未通过回声检查的数据都不能当作本次查询结果。
+
+`GET_KBOPTION` 的位定义（从官方前端与公开参考一致的部分）：
+
+| 字节 | 位 | 含义 |
+| --- | --- | --- |
+| `resp[2]` | bit 0 | 锁定 Win 键 |
+| `resp[2]` | bits 1–2 | 系统模式 Win/Mac 编码（0/1） |
+| `resp[2]` | bit 3 | WASD 与方向键互换 |
+| `resp[2]` | bit 4 | 关闭主灯 |
+| `resp[2]` | bit 5 | 关闭侧灯 |
+| `resp[2]` | bit 6 | 键盘模式 |
+| `resp[2]` | bit 7 | 锁定键盘 |
+| `resp[3]` | bit 0 | Fn 布局 |
+| `resp[4]` | 0–255 | 省电模式 |
+
+`GET_LEDPARAM` / `GET_SLEDPARAM`：
+
+- `resp[1]`：模式字节；
+- `resp[2]`：保存的值是 `4 - speed`，所以界面显示 `speed = 4 - resp[2]`；
+- `resp[3]`：亮度；
+- `resp[4]`：选项位（方向、随机/单色、炫彩等由模式决定，预览仅显示原始值）；
+- `resp[5..7]`：RGB。预览显示为 `#RRGGBB`。
+
+注意：这两个读取命令在前端代码里不会把 `currentProfile` 写入 byte 1；byte 1 保持 0。
+（SET 侧的 byte 1 则是新灯效模式，不能把它误当成 profile。）`GET_REPORT` 和
+`GET_KBOPTION` 才会使用 byte 1 作为 profile 选择。
+
+本仓库 `internal/probe/probe.go` 中的模式名称（0=关闭、1=常亮、2=呼吸、3=霓虹、
+4=波浪、5=涟漪、6=雨滴、7=蛇形、8=按键触发、9=汇聚、10=正弦波、11=万花筒、
+12=线波、13=自定义灯图、14=激光、15=环形波、16=炫彩、17=下雨、18=流星、
+19=按键熄灭、20/22=音乐律动、21=屏幕取色、23=列车、24=烟花、66=用户颜色）来自
+ROYALAXE YC500 公共灯效解码分支。模式取决于型号和固件，未知值会原样显示为
+`未知模式 (0xNN)`，不会被强行改名。
+
+## 3. 型号 ID
+
+`GET_INFOR` 的 16 位返回值是判别型号的关键。PID `0x4011` / `0x4015` 被
+E75、XL98、D98、AL98 等多个产品共用，**只看 PID 不能确定型号**。
+`internal/devices/models.json` 收录了官方 macOS 前端 ROYALAXE 表中的 17 个
+正型号 ID，例如 1784→E75、932/1954→XL98。没有找到的 ID 会显示原始数字。
+
+## 4. 为什么不包含写入
+
+官方前端有 `SET_*` 命令，但公开的同系列 Y98/D98 实测报告指出：
+
+- 某些固件在写 Flash 完成后约 1.6 秒内不响应普通查询；期间继续发送查询/写入，
+  配置通道可能被卡住，严重时只能断电恢复；
+- 多页键位表写入时中途读应答也可能触发该问题。
+
+这些发现不是我对 E75/XL98 的实测。本预览因此只开放读取，未实现 SET、宏、改键、
+灯光修改或刷机的任何代码路径。未来若通过硬件测试实现写入，应先保证写后静默、
+重试边界和可恢复性，默认保留只读模式。
+
+## 5. 证据和限制
+
+- 命令常量和应答解码：从 macOS 官方前端 `YC200Common` / `YC500Common` /
+  `YC500ROYALAXECommon` 类读取，得到的一致性检查；
+- 帧布局、校验和、Y98/D98 的已知成功读取：与公开 MIT 项目 KeyBoardMAX 的
+  `协议文档.md` 交叉核对；
+- E75、XL98 的 64 字节报告读取目前**没有实机证据**，尤其是有线 E75 的
+  PID、`GET_INFOR` 回声、侧灯命令和充电状态字节需要测试；
+- 蓝牙 GATT 传输未实现。
+
+如果真实设备的某个 GET 结果不符合上表，请保存 `probe --json` 的原始十六进制
+应答并在 issue 中说明型号与连接方式，不要先尝试写入。

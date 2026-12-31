@@ -1,0 +1,62 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test ./...
+      - name: Build
+        env:
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/royalaxe ./cmd/royalaxe
+          pkg="royalaxe-linux-${{ matrix.arch }}"
+          mkdir -p "dist/$pkg/contrib"
+          cp dist/royalaxe "dist/$pkg/royalaxe"
+          cp README.md LICENSE NOTICE.md "dist/$pkg/"
+          cp contrib/99-royalaxe.rules "dist/$pkg/contrib/"
+          tar -C dist -czf "dist/$pkg.tar.gz" "$pkg"
+          (cd dist && sha256sum "$pkg.tar.gz" > "$pkg.tar.gz.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royalaxe-${{ matrix.arch }}
+          path: dist/*.tar.gz*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Verify archives
+        working-directory: release
+        run: sha256sum -c *.sha256
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release/*.tar.gz release/*.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "ROYALAXE Linux ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --prerelease

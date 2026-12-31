@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 — read-only preview
+
+- Go single-binary Linux backend (amd64, arm64; CGO disabled).
+- Linux hidraw feature-report transport using `HIDIOCGFEATURE` /
+  `HIDIOCSFEATURE`, with report descriptor check for Usage Page `0xffff`,
+  Usage `2`.
+- Eight GET-only queries: model ID, firmware, battery, profile, report rate,
+  keyboard options, main lighting, side lighting.
+- Echo validation with stale-report retry; JSON diagnostics; no SET commands.
+- Embedded local dashboard on loopback, with JSON export.
+- udev rules, CI, tag-triggered prerelease workflow and documentation.
+- Device predictions come from the official front end's ROYALAXE table;
+  E75 / XL98 and all other entries still need real-hardware validation.

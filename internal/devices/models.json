@@ -1,0 +1,194 @@
+[
+  {
+    "modelId": 2487,
+    "displayName": "D98",
+    "internalName": "yc500_d98_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 2487,
+    "displayName": "D98",
+    "internalName": "yc500_d98_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1954,
+    "displayName": "XL98",
+    "internalName": "yc500_xl98l_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1954,
+    "displayName": "XL98",
+    "internalName": "yc500_xl98l_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1784,
+    "displayName": "E75",
+    "internalName": "yc3121_e75_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1784,
+    "displayName": "E75",
+    "internalName": "yc3121_e75_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1605,
+    "displayName": "K68",
+    "internalName": "yc500_k68_dm_single",
+    "productId": 16400
+  },
+  {
+    "modelId": 1551,
+    "displayName": "AL98",
+    "internalName": "yc3121_al98p_hall_ry1049e_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1551,
+    "displayName": "AL98",
+    "internalName": "yc3121_al98p_hall_ry1049e_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1383,
+    "displayName": "AL98",
+    "internalName": "yc3121_al98_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1383,
+    "displayName": "AL98",
+    "internalName": "yc3121_al98_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1038,
+    "displayName": "F75",
+    "internalName": "yc500_f75_dm_single",
+    "productId": 16408
+  },
+  {
+    "modelId": 1029,
+    "displayName": "A98",
+    "internalName": "yc500_ck8977_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1029,
+    "displayName": "A98",
+    "internalName": "yc500_ck8977_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1007,
+    "displayName": "L75",
+    "internalName": "yc500_l75_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1007,
+    "displayName": "L75",
+    "internalName": "yc500_l75_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 1006,
+    "displayName": "L98",
+    "internalName": "yc500_l98_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 1006,
+    "displayName": "L98",
+    "internalName": "yc500_l98_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 932,
+    "displayName": "XL98",
+    "internalName": "yc500_xl98_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 932,
+    "displayName": "XL98",
+    "internalName": "yc500_xl98_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 909,
+    "displayName": "Y98",
+    "internalName": "yc500_y98_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 909,
+    "displayName": "Y98",
+    "internalName": "yc500_y98_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 850,
+    "displayName": "Y87",
+    "internalName": "yc500_y87_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 850,
+    "displayName": "Y87",
+    "internalName": "yc500_y87_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 829,
+    "displayName": "ROYALAXE Y68",
+    "internalName": "yc500_y68_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 829,
+    "displayName": "ROYALAXE Y68",
+    "internalName": "yc500_y68_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 820,
+    "displayName": "L75",
+    "internalName": "yc500_l75_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 820,
+    "displayName": "L75",
+    "internalName": "yc500_l75_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 768,
+    "displayName": "L98",
+    "internalName": "yc500_l98_soc",
+    "productId": 16401
+  },
+  {
+    "modelId": 768,
+    "displayName": "L98",
+    "internalName": "yc500_l98_soc",
+    "productId": 16405
+  },
+  {
+    "modelId": 686,
+    "displayName": "Y98",
+    "internalName": "yc500_y98",
+    "productId": 16401
+  },
+  {
+    "modelId": 686,
+    "displayName": "Y98",
+    "internalName": "yc500_y98",
+    "productId": 16400
+  }
+]
