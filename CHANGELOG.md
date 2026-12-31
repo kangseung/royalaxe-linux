@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — release packaging
+
+- GitHub release tarballs now include the linked `docs/`, `SECURITY.md` and
+  `CHANGELOG.md`, so paths in the packaged README resolve offline.
+- The release workflow also builds and publishes the optional Windows
+  read-only probe and its SHA-256 file.
+- No keyboard protocol or query behaviour changed from 0.1.0.
+
 ## 0.1.0 — read-only preview
 
 - Go single-binary Linux backend (amd64, arm64; CGO disabled).

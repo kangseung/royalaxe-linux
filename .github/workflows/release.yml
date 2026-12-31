@@ -31,8 +31,9 @@ jobs:
           pkg="royalaxe-linux-${{ matrix.arch }}"
           mkdir -p "dist/$pkg/contrib"
           cp dist/royalaxe "dist/$pkg/royalaxe"
-          cp README.md LICENSE NOTICE.md "dist/$pkg/"
+          cp README.md LICENSE NOTICE.md SECURITY.md CHANGELOG.md "dist/$pkg/"
           cp contrib/99-royalaxe.rules "dist/$pkg/contrib/"
+          cp -r docs "dist/$pkg/docs"
           tar -C dist -czf "dist/$pkg.tar.gz" "$pkg"
           (cd dist && sha256sum "$pkg.tar.gz" > "$pkg.tar.gz.sha256")
       - uses: actions/upload-artifact@v4
@@ -40,8 +41,28 @@ jobs:
           name: royalaxe-${{ matrix.arch }}
           path: dist/*.tar.gz*
 
+  windows-probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build optional Windows read-only probe
+        shell: bash
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/royalaxe-windows-probe-amd64.exe ./cmd/royalaxe
+          (cd dist && sha256sum royalaxe-windows-probe-amd64.exe > royalaxe-windows-probe-amd64.exe.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royalaxe-windows-probe
+          path: dist/royalaxe-windows-probe-amd64.exe*
+
   publish:
-    needs: build
+    needs: [build, windows-probe]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -55,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" release/*.tar.gz release/*.sha256 \
+          gh release create "${GITHUB_REF_NAME}" release/*.tar.gz release/*.sha256 release/royalaxe-windows-probe-amd64.exe \
             --repo "${GITHUB_REPOSITORY}" \
             --title "ROYALAXE Linux ${GITHUB_REF_NAME}" \
             --generate-notes \

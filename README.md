@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.1.0 只读预览**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.1.1 只读预览**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -72,11 +72,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=0.1.0
-make linux-arm64 VERSION=0.1.0
+make linux-amd64 VERSION=0.1.1
+make linux-arm64 VERSION=0.1.1
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.1.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.1.1` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
