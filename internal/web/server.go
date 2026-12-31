@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -139,16 +138,14 @@ func (h *Handler) listDevices(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-var nodePattern = regexp.MustCompile(`^hidraw[0-9]+$`)
-
 func (h *Handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "GET only")
 		return
 	}
 	node := r.URL.Query().Get("node")
-	if !nodePattern.MatchString(node) {
-		writeError(w, http.StatusBadRequest, "node must be a hidraw device name such as hidraw0")
+	if node == "" || len(node) > 2048 || strings.ContainsRune(node, 0) {
+		writeError(w, http.StatusBadRequest, "node must be the device path returned by /api/devices")
 		return
 	}
 	views, err := listDeviceViews()
@@ -158,7 +155,9 @@ func (h *Handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	var hit *DeviceView
 	for i := range views {
-		if strings.TrimPrefix(views[i].Node, "/dev/") == node {
+		// The lookup is exact against the freshly enumerated allow-list. The
+		// request value is never used as a filesystem path by itself.
+		if views[i].Node == node {
 			hit = &views[i]
 			break
 		}

@@ -13,3 +13,7 @@
 - udev rules, CI, tag-triggered prerelease workflow and documentation.
 - Device predictions come from the official front end's ROYALAXE table;
   E75 / XL98 and all other entries still need real-hardware validation.
+- Optional Windows read-only validation probe using SetupAPI/HidD_*; it uses
+  the same GET-only protocol and is not part of the Linux release archive.
+- Node identities in the dashboard are now opaque device paths, so the same
+  local API works for Linux `/dev/hidrawN` and Windows HID interface paths.

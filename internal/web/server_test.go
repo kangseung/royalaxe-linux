@@ -24,12 +24,8 @@ func TestInfoReportsReadOnly(t *testing.T) {
 	}
 }
 
-func TestSnapshotRejectsInvalidNode(t *testing.T) {
-	for _, path := range []string{
-		"/api/snapshot",
-		"/api/snapshot?node=../../etc/passwd",
-		"/api/snapshot?node=hidraw0%00",
-	} {
+func TestSnapshotRejectsEmptyNode(t *testing.T) {
+	for _, path := range []string{"/api/snapshot", "/api/snapshot?node="} {
 		rr := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		New("test").ServeHTTP(rr, req)

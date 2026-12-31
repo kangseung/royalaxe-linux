@@ -118,7 +118,11 @@ func runDevices(args []string) error {
 	if len(items) == 0 {
 		fmt.Println("未发现 ROYALAXE 配置接口。")
 		fmt.Println("请用 USB 数据线连接键盘，或插入 2.4G 接收器；关闭官方客户端后重试。")
-		fmt.Println("若设备存在但提示 Permission denied，请安装 contrib/99-royalaxe.rules 并重新插拔。")
+		if runtime.GOOS == "linux" {
+			fmt.Println("若设备存在但提示 Permission denied，请安装 contrib/99-royalaxe.rules 并重新插拔。")
+		} else if runtime.GOOS == "windows" {
+			fmt.Println("Windows 只读探针仅用于实机取证；不需要安装 udev 规则。")
+		}
 		return nil
 	}
 	for _, it := range items {
@@ -157,7 +161,10 @@ func runProbe(args []string) error {
 		if *device != "" {
 			return fmt.Errorf("no supported ROYALAXE configuration interface named %q", *device)
 		}
-		return errors.New("未发现 ROYALAXE 配置接口；请检查 USB/2.4G 连接、udev 权限并关闭官方客户端")
+		if runtime.GOOS == "linux" {
+			return errors.New("未发现 ROYALAXE 配置接口；请检查 USB/2.4G 连接、udev 权限并关闭官方客户端")
+		}
+		return errors.New("未发现 ROYALAXE 配置接口；请检查 USB/2.4G 连接并关闭官方客户端")
 	}
 	dev, err := hidraw.Open(chosen.Node)
 	if err != nil {

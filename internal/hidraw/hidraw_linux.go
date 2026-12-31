@@ -139,6 +139,12 @@ func Enumerate() ([]DeviceInfo, error) {
 			usages := TopLevelUsages(desc)
 			info.DescriptorParsed = len(usages) > 0
 			info.VendorCollection = IsVendorConfig(usages)
+			for _, usage := range usages {
+				info.UsagePage, info.Usage = usage.Page, usage.ID
+				if usage.Page == 0xffff && usage.ID == 2 {
+					break
+				}
+			}
 		}
 		if f, e := os.OpenFile(node, os.O_RDWR|syscall.O_CLOEXEC, 0); e == nil {
 			info.Writable = true

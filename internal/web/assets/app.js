@@ -3,7 +3,6 @@
 
   const $ = (id) => document.getElementById(id);
   const state = { devices: [], current: null, snapshot: null, devicesLoading: false, requestSeq: 0 };
-  const nodeRe = /^hidraw[0-9]+$/;
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -49,7 +48,7 @@
     const list = $("device-list");
     $("device-empty").hidden = state.devices.length !== 0;
     list.innerHTML = state.devices.map((device) => {
-      const node = device.node.replace("/dev/", "");
+      const node = device.node;
       const stateClass = device.writable ? "" : " locked";
       const stateTitle = device.writable ? "已可读取" : "没有读写权限";
       return `<button class="device-card${state.current === node ? " active" : ""}" type="button" data-node="${escapeHTML(node)}" title="${escapeHTML(stateTitle)}">
@@ -79,7 +78,7 @@
         return;
       }
       if (state.devices.length === 1) {
-        await selectDevice(state.devices[0].node.replace("/dev/", ""));
+        await selectDevice(state.devices[0].node);
       } else {
         state.current = null;
         state.snapshot = null;
@@ -95,7 +94,7 @@
   }
 
   async function selectDevice(node) {
-    if (!nodeRe.test(node)) return;
+    if (!node) return;
     state.current = node;
     renderDevices();
     await loadSnapshot(node);

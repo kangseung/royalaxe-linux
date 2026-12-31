@@ -21,6 +21,7 @@
 | 只读：固件、电量、回报率、配置档、键盘选项 | 已实现并通过协议级单测；**尚无实机验证** |
 | 只读：主灯、侧灯当前模式 / 速度 / 亮度 / 颜色 | 已实现并通过协议级单测；**尚无实机验证** |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
+| Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举；用于先在 Windows 上采集证据，不是正式发布目标 |
 | 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
 | 修改灯效、改键、宏、屏幕、刷新率 | **尚未实现**，不会在这个预览版里偷偷发送 SET 命令 |
 | 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，也不在本次只读里程碑内 |
@@ -79,6 +80,24 @@ make linux-arm64 VERSION=0.1.0
 
 （源码构建产物名带架构后缀，例如 `dist/royalaxe-linux-amd64`；发布 tar.gz 内统一叫
 `royalaxe`。上面快速开始使用的是后者。）
+
+### 先在 Windows 上做只读验证（可选）
+
+如果你暂时没有 Linux 测试机，仓库里的同一个只读探针也可以在本机 Windows 上编译
+运行，用来先验证 E75/XL98 的 GET 协议。它不是最终发布目标，不会出现在 Linux
+发布 tar.gz 里；不会打开蓝牙，也不会写入。
+
+```powershell
+go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
+.\dist\royalaxe-windows-amd64.exe devices --json
+.\dist\royalaxe-windows-amd64.exe probe --json
+.\dist\royalaxe-windows-amd64.exe serve --no-open
+```
+
+Windows 后端使用 `SetupAPI` 枚举 HID 接口，用 `HidD_SetFeature` /
+`HidD_GetFeature` 收发同样的 report ID 0 + 64 字节 buffer；不会安装驱动，不需要
+管理员权限。用 USB 数据线或 2.4G 接收器接入并关闭 ROYALAXE HUB 后，把 `probe --json`
+的输出保存下来即可。完整说明见 [docs/WINDOWS_PROBE.md](docs/WINDOWS_PROBE.md)。
 
 ## 已覆盖的硬件家族
 
