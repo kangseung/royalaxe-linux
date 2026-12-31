@@ -75,11 +75,12 @@
       state.devices = data.devices || [];
       renderDevices();
       if (keepSelection && state.current && state.devices.some((d) => d.node === "/dev/" + state.current)) {
+        await loadSnapshot(state.current);
         return;
       }
       if (state.devices.length === 1) {
         await selectDevice(state.devices[0].node.replace("/dev/", ""));
-      } else if (!state.devices.length) {
+      } else {
         state.current = null;
         state.snapshot = null;
         showOnly("welcome");
