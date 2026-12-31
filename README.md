@@ -55,6 +55,8 @@ sudo udevadm trigger --subsystem-match=hidraw
 
 # 2. 看是否能识别到配置接口
 ./royalaxe devices
+# 没有候选时，可以只看系统枚举（绝不发送查询）：
+./royalaxe devices --all-hid
 
 # 3. 只读探测（指定 devices 输出里的 hidraw 名称）
 ./royalaxe probe --device hidraw2

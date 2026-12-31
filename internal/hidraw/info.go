@@ -16,8 +16,8 @@ type DeviceInfo struct {
 	DescriptorBytes  int    `json:"descriptorBytes"`
 	DescriptorParsed bool   `json:"descriptorParsed"`
 	VendorCollection bool   `json:"vendorCollection"`
-	UsagePage        uint16 `json:"usagePage,omitempty"`
-	Usage            uint16 `json:"usage,omitempty"`
+	UsagePage        uint16 `json:"usagePage"`
+	Usage            uint16 `json:"usage"`
 	FeatureReportLen int    `json:"featureReportLength,omitempty"`
 	Writable         bool   `json:"writable"`
 	AccessError      string `json:"accessError,omitempty"`

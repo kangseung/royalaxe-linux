@@ -17,3 +17,6 @@
   the same GET-only protocol and is not part of the Linux release archive.
 - Node identities in the dashboard are now opaque device paths, so the same
   local API works for Linux `/dev/hidrawN` and Windows HID interface paths.
+- `devices --all-hid` (text or JSON) lists every enumerated HID interface with
+  VID/PID, Usage Page/Usage and access state without sending any HID query;
+  an empty candidate list is now encoded as `[]` rather than `null`.

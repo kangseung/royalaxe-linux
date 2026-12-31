@@ -59,7 +59,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `ROYALAXE Linux %s — read-only keyboard diagnostics
 
 Usage:
-  royalaxe devices [-json]                 List ROYALAXE configuration interfaces
+  royalaxe devices [-json] [--all-hid]      List ROYALAXE configuration interfaces
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
@@ -76,16 +76,16 @@ type deviceJSON struct {
 	Hints     []string `json:"modelHints,omitempty"`
 }
 
-func candidateDevices() ([]deviceJSON, error) {
+func deviceInventory(includeAll bool) ([]deviceJSON, error) {
 	all, err := hidraw.Enumerate()
 	if err != nil {
 		return nil, err
 	}
-	var out []deviceJSON
+	out := make([]deviceJSON, 0, len(all))
 	for _, info := range all {
 		known := devices.IsKnownOD(info.VendorID, info.ProductID)
 		candidate := known && (!info.DescriptorParsed || info.VendorCollection)
-		if !candidate {
+		if !candidate && !includeAll {
 			continue
 		}
 		hints := devices.HintForPID(info.ProductID)
@@ -97,13 +97,18 @@ func candidateDevices() ([]deviceJSON, error) {
 	return out, nil
 }
 
+func candidateDevices() ([]deviceJSON, error) {
+	return deviceInventory(false)
+}
+
 func runDevices(args []string) error {
 	fs := flag.NewFlagSet("devices", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "emit JSON")
+	allHID := fs.Bool("all-hid", false, "show every HID interface, including non-ROYALAXE/unknown ones")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	items, err := candidateDevices()
+	items, err := deviceInventory(*allHID)
 	if err != nil {
 		if errors.Is(err, hidraw.ErrUnsupported) {
 			return fmt.Errorf("%w (this build is %s/%s)", err, runtime.GOOS, runtime.GOARCH)
@@ -116,7 +121,12 @@ func runDevices(args []string) error {
 		return enc.Encode(items)
 	}
 	if len(items) == 0 {
+		if *allHID {
+			fmt.Println("未发现任何 HID 接口。")
+			return nil
+		}
 		fmt.Println("未发现 ROYALAXE 配置接口。")
+		fmt.Println("可运行 devices --all-hid 查看系统实际枚举到的 HID 接口；它不会发送查询。")
 		fmt.Println("请用 USB 数据线连接键盘，或插入 2.4G 接收器；关闭官方客户端后重试。")
 		if runtime.GOOS == "linux" {
 			fmt.Println("若设备存在但提示 Permission denied，请安装 contrib/99-royalaxe.rules 并重新插拔。")
@@ -127,7 +137,15 @@ func runDevices(args []string) error {
 	}
 	for _, it := range items {
 		fmt.Printf("%s  %s  vid=%04x pid=%04x\n", it.Node, it.Name, it.VendorID, it.ProductID)
-		fmt.Printf("  候选型号: %s\n  vendor collection: %v  writable: %v\n", strings.Join(it.Hints, ", "), it.VendorCollection, it.Writable)
+		if it.Candidate {
+			fmt.Printf("  候选型号: %s\n", strings.Join(it.Hints, ", "))
+		} else if !it.Known {
+			fmt.Println("  非 ROYALAXE 已知 VID/PID：只作识别线索，不会对它发送 probe。")
+		} else {
+			fmt.Println("  已知 VID/PID，但这不是 vendor 配置 collection：不会对它发送 probe。")
+		}
+		fmt.Printf("  usage=%04x/%04x  descriptor parsed=%v  vendor collection=%v  writable=%v\n",
+			it.UsagePage, it.Usage, it.DescriptorParsed, it.VendorCollection, it.Writable)
 		if it.AccessError != "" {
 			fmt.Printf("  access: %s\n", it.AccessError)
 		}

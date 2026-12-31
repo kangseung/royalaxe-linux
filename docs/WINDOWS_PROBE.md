@@ -14,6 +14,11 @@ go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
 .\dist\royalaxe-windows-amd64.exe probe --json > snapshot.json
 ```
 
+如果 `devices` 没有候选，先运行 `.\dist\royalaxe-windows-amd64.exe devices --all-hid`
+查看 Windows 实际枚举到的接口（显示 VID/PID、Usage Page/Usage 和是否可打开），
+再对照 [DEVICE_SUPPORT.md](DEVICE_SUPPORT.md)。`--all-hid` 只做系统枚举，不发送
+任何 HID 查询，更不会向未知设备发 probe。
+
 也可以打开只读网页仪表盘：
 
 ```powershell
