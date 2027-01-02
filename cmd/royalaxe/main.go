@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.6.0-dev"
+var version = "0.7.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -46,6 +46,8 @@ func main() {
 		err = runSetSpeed(args)
 	case "set-solid":
 		err = runSetSolid(args)
+	case "set-breath":
+		err = runSetBreath(args)
 	case "keymap":
 		err = runKeymap(args)
 	case "serve":
@@ -77,6 +79,8 @@ Usage:
                                                One validated main-light speed write
   royalaxe set-solid -color RRGGBB -confirm [-brightness 1..4] [-json]
                                                Validated main-light AlwaysOn color write
+  royalaxe set-breath -color RRGGBB -confirm [-brightness 1..4] [-speed 0..4] [-json]
+                                               Validated main-light Breath color write
   royalaxe keymap [-device id] [-json]       Read the 512-byte XL98 keymap
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
@@ -467,6 +471,82 @@ func runSetSolid(args []string) error {
 		return enc.Encode(after)
 	}
 	fmt.Printf("主灯已设为常亮: RGB %s, 亮度 %d（已等待、回读验证通过）\n", after.MainLight.RGB, after.MainLight.Brightness)
+	return nil
+}
+
+func runSetBreath(args []string) error {
+	fs := flag.NewFlagSet("set-breath", flag.ContinueOnError)
+	color := fs.String("color", "", "RGB hex color, for example 0000FF")
+	brightness := fs.Int("brightness", 0, "brightness 1..4; 0 keeps the current brightness")
+	speed := fs.Int("speed", -1, "speed 0..4; -1 keeps the current speed")
+	confirm := fs.Bool("confirm", false, "confirm this single main-light Breath mode/color write")
+	device := fs.String("device", "", "hidraw node name or full device path")
+	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if !*confirm {
+		return errors.New("refusing to write: this sets the main light to Breath; rerun with -confirm only after reading the safety notes")
+	}
+	if *color == "" {
+		return errors.New("-color is required (RRGGBB)")
+	}
+	if *brightness < 0 || *brightness > 4 {
+		return errors.New("-brightness must be 0 (keep current) or 1..4")
+	}
+	if *speed < -1 || *speed > 4 {
+		return errors.New("-speed must be -1 (keep current) or 0..4")
+	}
+	items, err := candidateDevices()
+	if err != nil {
+		return err
+	}
+	var chosen *deviceJSON
+	for i := range items {
+		if *device == "" || *device == filepath.Base(items[i].Node) || *device == items[i].Node {
+			chosen = &items[i]
+			break
+		}
+	}
+	if chosen == nil {
+		return errors.New("no supported ROYALAXE vendor configuration interface found")
+	}
+	dev, err := hidraw.Open(chosen.Node)
+	if err != nil {
+		return err
+	}
+	defer dev.Close()
+	before := probe.ReadSnapshot(dev)
+	before.Path, before.DeviceName = chosen.Node, chosen.Name
+	control.AddCapabilities(&before)
+	if len(before.Errors) != 0 {
+		return fmt.Errorf("refusing to write: preflight reads failed: %v", before.Errors)
+	}
+	if !control.MainBreathSupported(before) {
+		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light Breath is validated")
+	}
+	if *speed != -1 && before.MainLight.Mode != 2 {
+		return errors.New("speed can only be set while already in Breath; omit -speed to switch, then use set-speed")
+	}
+	brightnessValue := before.MainLight.Brightness
+	if *brightness != 0 {
+		brightnessValue = *brightness
+	}
+	speedValue := before.MainLight.Speed
+	if *speed != -1 {
+		speedValue = *speed
+	}
+	after, err := control.SetMainBreath(dev, &before, *color, brightnessValue, speedValue)
+	if err != nil {
+		return err
+	}
+	after.Path, after.DeviceName = chosen.Node, chosen.Name
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(after)
+	}
+	fmt.Printf("主灯已设为呼吸: RGB %s, 亮度 %d, 速度 %d（已等待、回读验证通过）\n", after.MainLight.RGB, after.MainLight.Brightness, after.MainLight.Speed)
 	return nil
 }
 

@@ -112,3 +112,21 @@ func TestMainAlwaysOnFrameAndRestoreFrame(t *testing.T) {
 		t.Fatalf("restore frame does not reproduce the original state: %x", restore[:10])
 	}
 }
+
+func TestMainBreathFrame(t *testing.T) {
+	frame, err := MainBreathFrame("#0000FF", 4, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [9]byte{0x07, 0x02, 0x02, 0x04, 0x07, 0x00, 0x00, 0xff, 0xea}
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("breath frame[%d] = %#x, want %#x (header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+	for _, bad := range []int{-1, 5} {
+		if _, err := MainBreathFrame("#0000FF", 4, bad); err == nil {
+			t.Errorf("speed %d was accepted", bad)
+		}
+	}
+}

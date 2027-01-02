@@ -218,3 +218,44 @@ func RestoreMainLight(t protocol.Transport, original *probe.LightState) (probe.S
 	}
 	return after, nil
 }
+
+// SetMainBreath switches the main light to the official non-dazzle LightBreath
+// mode with the chosen RGB, brightness and speed. It is a lab-validated
+// operation for XL98 firmware 0x0113.
+func SetMainBreath(t protocol.Transport, before *probe.Snapshot, color string, brightness, speed int) (probe.Snapshot, error) {
+	if !MainBreathSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("main-light Breath write is not validated for this model/firmware")
+	}
+	wantRGB, err := normalizedRGB(color)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	frame, err := MainBreathFrame(wantRGB, brightness, speed)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send main-light Breath write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.MainLight == nil {
+		return after, fmt.Errorf("readback did not contain main-light state")
+	}
+	if after.MainLight.Mode != 2 || after.MainLight.Option != 7 ||
+		after.MainLight.Brightness != brightness || after.MainLight.RGB != wantRGB {
+		return after, fmt.Errorf("readback main-light mode/color did not match the validated Breath request")
+	}
+	// On a Raindrop -> Breath transition the firmware can retain an internal
+	// Breath speed from its previous Breath session rather than the speed byte
+	// in this frame. Only compare/request speed when already in Breath; the
+	// separate main-light speed operation can adjust it after the transition.
+	if before.MainLight.Mode == 2 && after.MainLight.Speed != speed {
+		return after, fmt.Errorf("readback main-light speed is %d, wanted %d", after.MainLight.Speed, speed)
+	}
+	return after, nil
+}

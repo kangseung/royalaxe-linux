@@ -50,7 +50,7 @@
             <li>关闭 ROYALAXE HUB / 官方驱动，避免抢占设备。</li>
             <li>确认使用 USB 数据线或 2.4G 接收器。</li>
             <li>如提示权限不足，安装仓库的 udev 规则后重新插拔。</li>
-            <li id="write-mode-note">默认只读；只有显式开启实验写入后，才会发送已验证的亮度、速度与常亮颜色 SET。</li>
+            <li id="write-mode-note">默认只读；只有显式开启实验写入后，才会发送已验证的亮度、速度与模式 SET。</li>
           </ol>
         </div>
         <footer class="rail-foot">
@@ -65,7 +65,7 @@
           <h2>先把键盘的真实状态<br /><em>读清楚。</em></h2>
           <p id="welcome-copy">
             这是独立编写的 Linux 客户端预览版。它通过内核 <code>hidraw</code> 直接读取固件、电量、回报率、配置档和灯效状态，
-            默认只读；只有显式开启实验写入后，才会发送已验证的亮度、速度与常亮颜色 SET。
+            默认只读；只有显式开启实验写入后，才会发送已验证的亮度、速度与模式 SET。
           </p>
           <div class="welcome-notes">
             <div><span>01</span><p>不需要 Wine，不需要官方 Electron 外壳。</p></div>
@@ -110,7 +110,7 @@
               <div class="eyebrow">03 — 灯效</div>
               <h3>灯光设置</h3>
             </div>
-            <span class="muted small">已验证的亮度、主灯速度和常亮颜色控件；其余字段为只读状态。</span>
+            <span class="muted small">已验证的亮度、主灯速度和常亮/呼吸模式控件；其余字段为只读状态。</span>
           </div>
           <div id="lighting-panel" class="lighting-grid"></div>
 

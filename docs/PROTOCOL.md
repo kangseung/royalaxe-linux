@@ -92,7 +92,7 @@ E75、XL98、D98、AL98 等多个产品共用，**只看 PID 不能确定型号*
 `internal/devices/models.json` 收录了官方 macOS 前端 ROYALAXE 表中的 17 个
 正型号 ID，例如 1784→E75、932/1954→XL98。没有找到的 ID 会显示原始数字。
 
-## 4. 已验证的写入：主灯/侧灯亮度、主灯速度与 AlwaysOn
+## 4. 已验证的写入：主灯/侧灯亮度、主灯速度、AlwaysOn 与 Breath
 
 官方前端有 `SET_*` 命令，但公开的同系列 Y98/D98 实测报告指出：
 
@@ -138,6 +138,12 @@ RGB `#0000FF`），静默后回读 `GET_LEDPARAM` 得到 mode 1、option 7、RGB
 原始字节保留为 2（AlwaysOn 不使用它）。这不是整个模式/颜色矩阵的验证；其他模式与
 颜色组合仍没有写入证据。
 
+`LightBreath` 的窄分支也验证了：`07 02 02 04 07 00 00 ff ea`（mode 2、raw speed 2、
+亮度 4、option 7、RGB `#0000FF`）静默后回读、并恢复原“雨滴”状态。**固件跨模式切换时
+可能不采用帧里的 speed 字节，而沿用上一次 Breath 会话的速度**（实测一次请求 speed 2
+回读为旧值 3）。所以 `set-breath` 在跨模式时只验证 mode/option/颜色/亮度；进入 Breath
+后再用 `set-speed` 设置精确速度，模式内 3→2 已验证。
+
 这条写入在实现上被硬门控为 `ModelID == 932 && Firmware == 0x0113`，默认关闭：
 CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确认请求头。
 其他灯光字段、其他型号/固件、改键、宏、屏幕和刷机都没有实现；官方前端里虽然能看到
@@ -152,6 +158,7 @@ CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确
 - XL98（USB，固件 0x0113）的八个 GET、主灯和侧灯亮度各 4→3→4 有 2027-01-02 的实机证据；
   主灯速度 2→3→2 也已在这一组合上验证；
   主灯 AlwaysOn 蓝色与恢复原“雨滴”状态也已验证；
+  主灯 Breath 蓝色与恢复原“雨滴”状态也已验证；
   `GET_KEYMATRIX` 8 页也已回读并与官方默认矩阵一致；
   E75 的有线 PID、读取回声和侧灯语义、充电状态字节、2.4G 和其他固件仍需测试；
 - 蓝牙 GATT 传输未实现。

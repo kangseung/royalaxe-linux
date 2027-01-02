@@ -1,0 +1,51 @@
+{
+  "description": "Real-hardware XL98 main-light LightBreath mode experiment, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "mainLight.breath",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_LEDPARAM 0x07",
+  "requested": {
+    "mode": 2,
+    "option": 7,
+    "rgb": "#0000FF",
+    "brightness": 4,
+    "speed": 2
+  },
+  "frameBreathBlueFirst9Hex": "07020204070000ffea",
+  "restoreFrameFirst9Hex": "0706020408b4b4b4c8",
+  "before": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "afterWrite": {
+    "mode": 2,
+    "modeName": "呼吸",
+    "speed": 2,
+    "brightness": 4,
+    "option": 7,
+    "rgb": "#0000FF"
+  },
+  "afterRestore": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "rawMainLightBefore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterWrite": "87020204070000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterRestore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "stateSameAfterRestoreExceptTimeAndPath": true,
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": [],
+  "note": "First transition with speed byte 2 read back speed 2. After a later Breath session at speed 3 and a restore to Raindrop, another transition carrying speed byte 2 read back speed 3. Therefore transition validation covers mode, option, color and brightness; speed on mode entry is firmware-controlled. After the device is already in Breath, set-speed changed speed 3 to 2 successfully.",
+  "speedTransitionFirmwareQuirk": "After entering Breath, use the separate speed operation to choose an exact speed. Do not rely on the speed byte supplied with the mode-change write."
+}

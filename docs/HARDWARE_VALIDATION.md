@@ -121,6 +121,25 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 这验证的是一种明确模式（`AlwaysOn` + 非 dazzle + 指定 RGB）和恢复路径；不是整个
 灯效模式/颜色选择矩阵。
 
+### 第五次受控写入：主灯 Breath 蓝色与速度遗留行为
+
+同一 XL98 / 固件 0x0113 上又验证了官方 `LightBreath` 非 dazzle 分支：
+
+- 写入前是 mode 6（雨滴）、speed 2、亮度 4、option 8、RGB `#B4B4B4`；
+- 发送 `07 02 02 04 07 00 00 ff ea`（mode 2、raw speed `4-2=2`、亮度 4、option 7、
+  RGB `#0000FF`），静默 3 秒、稀疏确认后回读为 mode 2、speed 2、option 7、
+  `#0000FF`、亮度 4；
+- 然后发送原始“雨滴”帧恢复 mode 6 / speed 2 / option 8 / `#B4B4B4`，并与写入前状态
+  比较相等。
+- **跨模式 speed 固件行为**：后续在一次呼吸 speed 3 会话并恢复雨滴后，另一条仍写入
+  raw speed 2 的 Breath transition 回读出了 speed 3。也就是说，固件在切换进入
+  Breath 时可能沿用上次呼吸会话的速度。因此实现了保守边界：跨模式时只验证
+  mode/option/RGB/亮度，不接受显式 speed；进入呼吸模式后，`set-speed` 在该模式内
+  从 3 改为 2 已成功（再恢复雨滴）。
+
+脱敏证据见 [docs/evidence/xl98-breath-write-2027-01-02.json](evidence/xl98-breath-write-2027-01-02.json)。
+未验证其他模式、dazzle 变体或整个模式/颜色矩阵。
+
 ### 只读键位表：8 页 512 字节
 
 在同一次连接中还验证了 `GET_KEYMATRIX 0x89` 的只读路径：
@@ -154,7 +173,7 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 - E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
 - 2.4G 接收器、蓝牙；
 - `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
-- 主灯/侧灯亮度、主灯速度和 AlwaysOn 颜色以外的其他模式/RGB 写入、键位表写入、
-  改键、宏、磁轴/摇杆、屏幕内容、固件升级；
+- 主灯/侧灯亮度、主灯速度、AlwaysOn 与 Breath 颜色以外的其他模式/RGB 写入、
+  键位表写入、改键、宏、磁轴/摇杆、屏幕内容、固件升级；
 - Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
   `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

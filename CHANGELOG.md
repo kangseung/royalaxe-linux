@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — Breath mode validation
+
+- Validated the official non-dazzle `LightBreath` branch on XL98 firmware 0x0113:
+  mode 6→2, option 8→7, RGB #B4B4B4→#0000FF, brightness 4, speed 2, then restored
+  the original Raindrop state.
+- Added `royalaxe set-breath -color RRGGBB -confirm`, `/api/light/breath`, and a
+  “设为呼吸” button beside the color preset in the dashboard.
+- Documented a firmware quirk: switching into Breath may reuse the previous Breath
+  speed instead of the speed byte in the transition frame. Cross-mode Breath
+  requests therefore verify only mode/option/RGB/brightness; once in Breath,
+  `set-speed` changed speed 3→2 successfully.
+- One more narrow mode/color branch is validated; other modes and RGB
+  combinations remain untested.
+
 ## 0.6.0 — AlwaysOn mode and color validation
 
 - Validated the official non-dazzle `LightAlwaysOn` main-light branch on XL98

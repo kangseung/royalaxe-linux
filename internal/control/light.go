@@ -25,6 +25,7 @@ const (
 	SideBrightnessCapability = "sideLight.brightness"
 	MainSpeedCapability      = "mainLight.speed"
 	MainAlwaysOnCapability   = "mainLight.alwaysOn"
+	MainBreathCapability     = "mainLight.breath"
 )
 
 func validatedDevice(s probe.Snapshot) bool {
@@ -51,6 +52,10 @@ func MainAlwaysOnSupported(s probe.Snapshot) bool {
 	return validatedDevice(s) && s.MainLight != nil
 }
 
+func MainBreathSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.MainLight != nil
+}
+
 func AddCapabilities(s *probe.Snapshot) {
 	var capabilities []string
 	if MainBrightnessSupported(*s) {
@@ -64,6 +69,9 @@ func AddCapabilities(s *probe.Snapshot) {
 	}
 	if MainAlwaysOnSupported(*s) {
 		capabilities = append(capabilities, MainAlwaysOnCapability)
+	}
+	if MainBreathSupported(*s) {
+		capabilities = append(capabilities, MainBreathCapability)
 	}
 	s.WriteCapabilities = capabilities
 }
@@ -166,4 +174,24 @@ func MainAlwaysOnFrame(color string, brightness int) ([protocol.ReportSize]byte,
 // restore a captured original state after a mode experiment.
 func MainStateFrame(light *probe.LightState) ([protocol.ReportSize]byte, error) {
 	return brightnessFrame(cmdSetLEDParam, light, light.Brightness, true)
+}
+
+// MainBreathFrame builds the official non-dazzle LightBreath (mode 2)
+// variant: current brightness, selected speed and RGB, option 7.
+func MainBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]byte, error) {
+	var frame [protocol.ReportSize]byte
+	if brightness < 1 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	if speed < 0 || speed > 4 {
+		return frame, fmt.Errorf("speed must be between 0 and 4")
+	}
+	rgb, err := parseRGB(color)
+	if err != nil {
+		return frame, err
+	}
+	frame[0], frame[1], frame[2], frame[3], frame[4] = cmdSetLEDParam, 2, byte(4-speed), byte(brightness), 7
+	frame[5], frame[6], frame[7] = rgb[0], rgb[1], rgb[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
 }
