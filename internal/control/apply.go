@@ -318,3 +318,39 @@ func RestoreSideLight(t protocol.Transport, original *probe.LightState) (probe.S
 	}
 	return after, nil
 }
+
+// SetSideBreath switches the side light to the official non-dazzle
+// LightBreath branch on XL98 firmware 0x0113.
+func SetSideBreath(t protocol.Transport, before *probe.Snapshot, color string, brightness, speed int) (probe.Snapshot, error) {
+	if !SideBreathSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("side-light Breath write is not validated for this model/firmware")
+	}
+	wantRGB, err := normalizedRGB(color)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	frame, err := SideBreathFrame(wantRGB, brightness, speed)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send side-light Breath write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.SideLight == nil {
+		return after, fmt.Errorf("readback did not contain side-light state")
+	}
+	if after.SideLight.Mode != 2 || after.SideLight.Option != 7 ||
+		after.SideLight.Brightness != brightness || after.SideLight.RGB != wantRGB {
+		return after, fmt.Errorf("readback side-light mode/color did not match the validated Breath request")
+	}
+	if before.SideLight.Mode == 2 && after.SideLight.Speed != speed {
+		return after, fmt.Errorf("readback side-light speed is %d, wanted %d", after.SideLight.Speed, speed)
+	}
+	return after, nil
+}

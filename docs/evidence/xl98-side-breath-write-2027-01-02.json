@@ -1,0 +1,50 @@
+{
+  "description": "Real-hardware XL98 side-light non-dazzle LightBreath experiment, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "sideLight.breath",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_SLEDPARAM 0x08",
+  "requested": {
+    "mode": 2,
+    "option": 7,
+    "rgb": "#0000FF",
+    "brightness": 4,
+    "speed": 2
+  },
+  "frameSideBreathBlueFirst9Hex": "08020204070000ffe9",
+  "restoreFrameFirst9Hex": "0801000408fafffaf7",
+  "before": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "afterWrite": {
+    "mode": 2,
+    "modeName": "呼吸",
+    "speed": 2,
+    "brightness": 4,
+    "option": 7,
+    "rgb": "#0000FF"
+  },
+  "afterRestore": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "rawSideLightBefore": "8801000408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawSideLightAfterWrite": "88020204070000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawSideLightAfterRestore": "8801000408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "stateSameAfterRestoreExceptTimeAndPath": true,
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": [],
+  "note": "Production set-side-breath CLI and opt-in /api/light/side-breath each repeated the write and restored the original side-light state. Speed 2 is the only side-light Breath speed validated in this round."
+}

@@ -254,6 +254,7 @@
     $("set-main-solid")?.addEventListener("click", setMainSolid);
     $("set-main-breath")?.addEventListener("click", setMainBreath);
     $("set-side-solid")?.addEventListener("click", setSideSolid);
+    $("set-side-breath")?.addEventListener("click", setSideBreath);
     $("snapshot-pill").textContent = canWrite ? "只读 + 已验证写入" : "只读";
 
     const options = snapshot.keyboardOptions;
@@ -496,16 +497,53 @@
     }
   }
 
+  async function setSideBreath() {
+    if (!state.writeEnabled || !state.snapshot || state.writeBusy || !state.snapshot.sideLight) return;
+    if (!Array.isArray(state.snapshot.writeCapabilities) ||
+        !state.snapshot.writeCapabilities.includes("sideLight.breath")) return;
+    const colorInput = $("side-solid-color");
+    const color = (colorInput?.value || "").toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(color)) return;
+    const brightness = state.snapshot.sideLight.brightness;
+    const confirmed = window.confirm(
+      `即将把侧灯切换为呼吸（固定已验证速度 2），颜色 ${color}，亮度 ${brightness}。\n\n` +
+      "写入后程序会至少 3 秒不发送任何命令，再回读状态。\n不会发送其他写入。继续？"
+    );
+    if (!confirmed) return;
+    state.writeBusy = true;
+    $("lighting-panel").querySelectorAll("button[data-brightness],button[data-speed],#set-main-solid,#set-main-breath,#set-side-solid,#set-side-breath").forEach((button) => { button.disabled = true; });
+    try {
+      const response = await fetch("/api/light/side-breath", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
+        body: JSON.stringify({ node: state.snapshot.path, color, brightness }),
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `写入失败（HTTP ${response.status}）`);
+      state.snapshot = payload;
+      renderSnapshot(payload);
+      showOnly("snapshot");
+      toast(`侧灯已设为呼吸：${color}`);
+    } catch (error) {
+      toast("写入未确认：" + error.message);
+    } finally {
+      state.writeBusy = false;
+      $("lighting-panel").querySelectorAll("button[data-brightness],button[data-speed],#set-main-solid,#set-main-breath,#set-side-solid,#set-side-breath").forEach((button) => { button.disabled = false; });
+    }
+  }
+
   requestJSON("/api/info").then((info) => {
     $("app-version").textContent = "v" + info.version;
     state.writeEnabled = Boolean(info.writeEnabled);
     $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 实验性写入" : "只读预览";
     $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
     $("write-mode-note").textContent = state.writeEnabled
-      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 亮度、主灯速度、主灯模式颜色和侧灯常亮颜色；改键、宏和其他写入未开放。"
+      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 亮度、主灯速度和主灯/侧灯模式颜色；改键、宏和其他写入未开放。"
       : "默认只读；只有显式开启实验写入后，才会发送已验证的灯光 SET。";
     $("write-note").textContent = state.writeEnabled
-      ? "主灯/侧灯亮度、主灯速度、主灯常亮/呼吸与侧灯常亮颜色已实测；改键、宏、屏幕与刷机仍未开放。"
+      ? "主灯/侧灯亮度、主灯速度、主灯常亮/呼吸与侧灯常亮/呼吸颜色已实测；改键、宏、屏幕与刷机仍未开放。"
       : "改键、宏、屏幕与刷机尚未开放。";
     document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
     if (state.snapshot) renderSnapshot(state.snapshot);

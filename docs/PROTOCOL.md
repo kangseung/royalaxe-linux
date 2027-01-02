@@ -149,6 +149,10 @@ RGB `#0000FF`），静默后回读 `GET_LEDPARAM` 得到 mode 1、option 7、RGB
 option 7、RGB `#0000FF`），回读后发送原状态帧
 `08 01 00 04 08 fa ff fa f7` 恢复。侧灯 speed 字段保持 0；没有验证其他侧灯模式。
 
+侧灯 `LightBreath` 的非 dazzle 分支也验证了：`08 02 02 04 07 00 00 ff e9`
+（mode 2、raw speed 2、亮度 4、option 7、`#0000FF`），回读为 mode 2 / speed 2 /
+option 7 / `#0000FF`，再恢复原常亮状态。本轮只验证了侧灯 Breath 的固定 speed 2。
+
 这条写入在实现上被硬门控为 `ModelID == 932 && Firmware == 0x0113`，默认关闭：
 CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确认请求头。
 其他灯光字段、其他型号/固件、改键、宏、屏幕和刷机都没有实现；官方前端里虽然能看到
@@ -165,6 +169,7 @@ CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确
   主灯 AlwaysOn 蓝色与恢复原“雨滴”状态也已验证；
   主灯 Breath 蓝色与恢复原“雨滴”状态也已验证；
   侧灯 AlwaysOn 蓝色与恢复原 `#FAFFFA` 状态也已验证；
+  侧灯 Breath 蓝色与恢复原常亮状态也已验证；
   `GET_KEYMATRIX` 8 页也已回读并与官方默认矩阵一致；
   E75 的有线 PID、读取回声和侧灯语义、充电状态字节、2.4G 和其他固件仍需测试；
 - 蓝牙 GATT 传输未实现。

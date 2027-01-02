@@ -156,6 +156,22 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 [docs/evidence/xl98-side-always-on-write-2027-01-02.json](evidence/xl98-side-always-on-write-2027-01-02.json)。
 侧灯速度字段仍为 0；没有验证侧灯其他模式或速度。
 
+### 第七次受控写入：侧灯 Breath 蓝色（固定 speed 2）
+
+继续验证了侧灯的 `LightBreath` 非 dazzle 分支：
+
+- 写入前侧灯：mode 1（常亮）、speed 0、亮度 4、option 8、RGB `#FAFFFA`；
+- 发送 `08 02 02 04 07 00 00 ff e9` + 零填充（`SET_SLEDPARAM 0x08`、mode 2、
+  raw speed 2、亮度 4、option 7、RGB `#0000FF`），静默 3 秒后稀疏确认；
+- 回读 `GET_SLEDPARAM`：mode 2（呼吸）、speed 2、option 7、`#0000FF`、亮度 4，
+  `errors=[]`；
+- 发送原侧灯状态帧 `08 01 00 04 08 fa ff fa f7 ...`，回读后状态与写入前一致。
+
+正式 `royalaxe set-side-breath` 和 opt-in Web API `/api/light/side-breath` 也各完成
+一次并恢复。脱敏证据见
+[docs/evidence/xl98-side-breath-write-2027-01-02.json](evidence/xl98-side-breath-write-2027-01-02.json)。
+本轮只验证了侧灯 Breath 的固定 speed 2，没有验证侧灯任意速度或其他模式。
+
 ### 只读键位表：8 页 512 字节
 
 在同一次连接中还验证了 `GET_KEYMATRIX 0x89` 的只读路径：
@@ -189,7 +205,7 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 - E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
 - 2.4G 接收器、蓝牙；
 - `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
-- 主灯/侧灯亮度、主灯速度、主灯 AlwaysOn/Breath 颜色和侧灯常亮颜色以外的其他
-  模式/RGB 写入、键位表写入、改键、宏、磁轴/摇杆、屏幕内容、固件升级；
+- 已列出的亮度/速度/模式颜色之外的灯效模式/RGB 写入、侧灯任意速度、键位表写入、
+  改键、宏、磁轴/摇杆、屏幕内容、固件升级；
 - Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
   `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

@@ -27,6 +27,7 @@ const (
 	MainAlwaysOnCapability   = "mainLight.alwaysOn"
 	MainBreathCapability     = "mainLight.breath"
 	SideAlwaysOnCapability   = "sideLight.alwaysOn"
+	SideBreathCapability     = "sideLight.breath"
 )
 
 func validatedDevice(s probe.Snapshot) bool {
@@ -61,6 +62,10 @@ func SideAlwaysOnSupported(s probe.Snapshot) bool {
 	return validatedDevice(s) && s.SideLight != nil
 }
 
+func SideBreathSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.SideLight != nil
+}
+
 func AddCapabilities(s *probe.Snapshot) {
 	var capabilities []string
 	if MainBrightnessSupported(*s) {
@@ -80,6 +85,9 @@ func AddCapabilities(s *probe.Snapshot) {
 	}
 	if SideAlwaysOnSupported(*s) {
 		capabilities = append(capabilities, SideAlwaysOnCapability)
+	}
+	if SideBreathSupported(*s) {
+		capabilities = append(capabilities, SideBreathCapability)
 	}
 	s.WriteCapabilities = capabilities
 }
@@ -225,4 +233,24 @@ func SideAlwaysOnFrame(color string, brightness int) ([protocol.ReportSize]byte,
 // It is used only by the reversible hardware lab to restore the captured state.
 func SideStateFrame(light *probe.LightState) ([protocol.ReportSize]byte, error) {
 	return brightnessFrame(cmdSetSLEDParam, light, light.Brightness, false)
+}
+
+// SideBreathFrame builds the official side-light non-dazzle LightBreath form:
+// SET_SLEDPARAM, mode 2, raw speed, chosen brightness, option 7 and RGB.
+func SideBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]byte, error) {
+	var frame [protocol.ReportSize]byte
+	if brightness < 1 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	if speed < 0 || speed > 4 {
+		return frame, fmt.Errorf("speed must be between 0 and 4")
+	}
+	rgb, err := parseRGB(color)
+	if err != nil {
+		return frame, err
+	}
+	frame[0], frame[1], frame[2], frame[3], frame[4] = cmdSetSLEDParam, 2, byte(speed), byte(brightness), 7
+	frame[5], frame[6], frame[7] = rgb[0], rgb[1], rgb[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
 }

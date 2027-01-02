@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.8.0 只读 + 已验证灯光写入预览**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.9.0 只读 + 已验证灯光写入预览**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -26,6 +26,7 @@
 | 主灯常亮模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到常亮蓝色并恢复雨滴状态**；默认关闭，需显式开启实验写入 |
 | 主灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复雨滴状态**；速度需在呼吸模式内用 set-speed 单独设置 |
 | 侧灯常亮颜色（仅 XL98 / 固件 0x0113） | **已实机切到 `#0000FF` 并恢复原 `#FAFFFA`**；默认关闭 |
+| 侧灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复常亮**；仅开放已验证的固定 speed 2 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
 | Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举，并已用它完成 XL98 真机验证；不是正式发布目标 |
 | 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
@@ -37,7 +38,7 @@
 全部成功且解码一致，详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
 Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75 和
 2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启实验写入之后，才会发送
-主灯或侧灯亮度、主灯速度、主灯常亮/呼吸颜色和侧灯常亮颜色 SET（均已在 XL98 / 固件 0x0113 上验证）。
+主灯或侧灯亮度、主灯速度、主灯常亮/呼吸颜色和侧灯常亮/呼吸颜色 SET（均已在 XL98 / 固件 0x0113 上验证）。
 它不是完整替代品。
 
 ## 为什么重写而不是把 Mac 版搬过来
@@ -85,11 +86,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=0.8.0
-make linux-arm64 VERSION=0.8.0
+make linux-amd64 VERSION=0.9.0
+make linux-arm64 VERSION=0.9.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.8.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.9.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
@@ -142,7 +143,7 @@ byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回�
 应答。`probe` 与仪表盘的读取部分调用同一个只读函数。默认的 `serve` / `probe`
 没有 SET 代码路径、没有固件写入、没有设备重置、没有原始写接口。
 
-目前只开放 **XL98、固件 0x0113 的主灯/侧灯亮度、主灯速度、主灯常亮/呼吸颜色和侧灯常亮颜色**。在只读验证通过后，我用官方
+目前只开放 **XL98、固件 0x0113 的主灯/侧灯亮度、主灯速度、主灯常亮/呼吸颜色和侧灯常亮/呼吸颜色**。在只读验证通过后，我用官方
 `HnG2.setLightSetting` / `setSLEDParam` 的相同布局各发出一条 BIT8 校验的
 `SET_LEDPARAM 0x07` / `SET_SLEDPARAM 0x08`，把亮度 4→3，完全静默 3 秒后回读为 3，
 再发送原始值恢复 4，并确认恢复后的设备状态与写入前一致（仅排除采集时间和能力元数据）。
@@ -170,6 +171,11 @@ option 7、RGB `#0000FF`），静默回读确认后发送原状态帧
 `08 01 00 04 08 fa ff fa f7 ...` 恢复，状态与写入前相等。
 侧灯 speed 字段保持 0；没有验证侧灯其他模式或速度。
 
+侧灯也验证了 `LightBreath` 的窄分支：从常亮 mode 1 / speed 0 / option 8 / `#FAFFFA`
+发送 `08 02 02 04 07 00 00 ff e9 ...`（mode 2、raw speed 2、亮度 4、option 7、
+`#0000FF`），回读得到 mode 2、speed 2、option 7、`#0000FF`，再恢复原常亮状态。
+本轮**只验证了侧灯呼吸 speed 2**，没有开放任意侧灯速度。
+
 ```bash
 # 单次写入：主灯亮度；加 -target side 则是侧灯
 ./royalaxe set-brightness -value 3 -confirm
@@ -182,6 +188,8 @@ option 7、RGB `#0000FF`），静默回读确认后发送原状态帧
 ./royalaxe set-breath -color 0000FF -confirm
 # 侧灯切到常亮并设置颜色（亮度默认保持当前值）
 ./royalaxe set-side-solid -color 0000FF -confirm
+# 侧灯切到呼吸并设置颜色（固定已验证 speed 2）
+./royalaxe set-side-breath -color 0000FF -confirm
 
 # 或者显式开启网页的写入开关；不加这个参数时始终只读
 ./royalaxe serve --allow-experimental-writes

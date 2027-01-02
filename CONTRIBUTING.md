@@ -2,7 +2,7 @@
 
 The default path is read-only. Validated writes are XL98 firmware 0x0113
 main/side-light brightness, main-light speed, main-light AlwaysOn/Breath color and
-side-light AlwaysOn color. Keep them conservative and opt-in.
+side-light AlwaysOn/Breath color. Keep them conservative and opt-in.
 
 1. Run `go test ./...` and `go vet ./...` before opening a pull request.
 2. Do not add a SET / reset / bootloader / firmware command unless it has

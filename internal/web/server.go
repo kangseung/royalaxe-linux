@@ -58,6 +58,7 @@ func NewWithOptions(version string, opts Options) http.Handler {
 	h.mux.HandleFunc("/api/light/solid", h.setSolid)
 	h.mux.HandleFunc("/api/light/breath", h.setBreath)
 	h.mux.HandleFunc("/api/light/side-solid", h.setSideSolid)
+	h.mux.HandleFunc("/api/light/side-breath", h.setSideBreath)
 	h.mux.HandleFunc("/api/healthz", h.health)
 	return noCache(h.mux)
 }

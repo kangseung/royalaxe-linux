@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0 — side-light Breath validation
+
+- Validated the side-light non-dazzle LightBreath branch on XL98 firmware
+  0x0113: mode 1→2, option 8→7, RGB #FAFFFA→#0000FF, brightness 4, speed 2, then
+  restored the original side-light state exactly.
+- Added `royalaxe set-side-breath -color RRGGBB -confirm` and
+  `/api/light/side-breath`; the side-light card's color preset now offers
+  “设为呼吸” through the per-light `sideLight.breath` capability.
+- This branch is deliberately limited to the validated fixed speed 2; arbitrary
+  side-light speed and other side modes remain untested.
+
 ## 0.8.0 — side-light AlwaysOn color validation
 
 - Validated the side-light non-dazzle AlwaysOn branch on XL98 firmware 0x0113:
