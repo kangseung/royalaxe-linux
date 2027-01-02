@@ -69,6 +69,24 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 它没有证明其他模式、其他字段、其他固件版本、批量写入或中断写入同样安全；因此
 正式界面默认只读，写入还需要 `--allow-experimental-writes` 或 `-confirm`。
 
+### 第二次受控写入：侧灯亮度 4→3→4
+
+在同一个 XL98 / 固件 0x0113 上，使用 `SET_SLEDPARAM 0x08`、相同的 BIT8 校验和与
+3 秒静默流程，对当前“常亮”侧灯执行了：
+
+- 写入前：`GET_SLEDPARAM` 的原始应答为 `88 01 00 04 08 fa ff fa ...`，亮度 4；
+- 发送 `08 01 00 03 08 fa ff fa f8` + 零填充，静默 3 秒，稀疏 `GET_REV` 确认可达；
+- 回读 `GET_SLEDPARAM`：`88 01 00 03 08 fa ff fa ...`，亮度 3，模式/速度/option/RGB
+  与主灯都保持不变，`errors=[]`；
+- 再发送原亮度 4 的帧（`08 01 00 04 08 fa ff fa f7 ...`），静默、回读后设备状态与
+  写入前一致（排除采集时间、路径和本地派生的 `writeCapabilities` 元数据）。
+
+之后正式 CLI 的 `-target side` 和 opt-in Web API 的 `target:"side"` 各完成了一次相同
+循环，均成功。脱敏证据见
+[docs/evidence/xl98-side-brightness-write-2027-01-02.json](evidence/xl98-side-brightness-write-2027-01-02.json)。
+侧灯的 speed 字节是原始值，**不能像主灯那样做 `4 - speed`**；实现已分开处理。
+除此之外，侧灯的模式、速度、RGB 以及主灯的其他字段仍未写入验证。
+
 ### 只读键位表：8 页 512 字节
 
 在同一次连接中还验证了 `GET_KEYMATRIX 0x89` 的只读路径：
@@ -102,6 +120,6 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 - E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
 - 2.4G 接收器、蓝牙；
 - `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
-- 主灯亮度以外的其他写入、键位表写入、改键、宏、磁轴/摇杆、屏幕内容、固件升级；
+- 主灯/侧灯亮度以外的其他写入、键位表写入、改键、宏、磁轴/摇杆、屏幕内容、固件升级；
 - Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
   `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

@@ -37,6 +37,26 @@ func TestMainBrightnessFrameRejectsUnsafeInput(t *testing.T) {
 	}
 }
 
+func TestSideBrightnessFrameKeepsRawSpeed(t *testing.T) {
+	light := probe.LightState{Mode: 1, Speed: 0, Brightness: 4, Option: 8, RGB: "#FAFFFA"}
+	frame, err := SideBrightnessFrame(&light, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [9]byte{0x08, 0x01, 0x00, 0x03, 0x08, 0xfa, 0xff, 0xfa, 0x00}
+	// Compute the BIT8 checksum over bytes 0..7.
+	var sum int
+	for _, b := range want[:8] {
+		sum += int(b)
+	}
+	want[8] = byte(255 - (sum & 0xff))
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("frame[%d] = %#x, want %#x (frame header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+}
+
 func TestCapabilityGateNeedsValidatedModelAndFirmware(t *testing.T) {
 	id, fw := 932, uint16(0x0113)
 	light := &probe.LightState{}

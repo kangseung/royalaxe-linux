@@ -290,6 +290,7 @@ func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Node       string `json:"node"`
 		Brightness *int   `json:"brightness"`
+		Target     string `json:"target"`
 	}
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
@@ -303,6 +304,13 @@ func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
 	}
 	if *req.Brightness < 1 || *req.Brightness > 4 {
 		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+		return
+	}
+	if req.Target == "" {
+		req.Target = "main"
+	}
+	if req.Target != "main" && req.Target != "side" {
+		writeError(w, http.StatusBadRequest, "target must be main or side")
 		return
 	}
 	views, err := listDeviceViews()
@@ -337,11 +345,20 @@ func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "refusing to write: preflight reads failed")
 		return
 	}
-	if !control.MainBrightnessSupported(before) {
-		writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 main-light brightness is validated")
-		return
+	var after probe.Snapshot
+	if req.Target == "main" {
+		if !control.MainBrightnessSupported(before) {
+			writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 main-light brightness is validated")
+			return
+		}
+		after, err = control.SetMainBrightness(dev, &before, *req.Brightness)
+	} else {
+		if !control.SideBrightnessSupported(before) {
+			writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 side-light brightness is validated")
+			return
+		}
+		after, err = control.SetSideBrightness(dev, &before, *req.Brightness)
 	}
-	after, err := control.SetMainBrightness(dev, &before, *req.Brightness)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return

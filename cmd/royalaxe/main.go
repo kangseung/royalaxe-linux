@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.3.0-dev"
+var version = "0.4.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -67,8 +67,8 @@ func usage() {
 Usage:
   royalaxe devices [-json] [--all-hid]      List ROYALAXE configuration interfaces
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
-  royalaxe set-brightness -value 1..4 -confirm [-device id] [-json]
-                                               One validated main-light write
+  royalaxe set-brightness -value 1..4 -confirm [-target main|side] [-device id] [-json]
+                                               One validated light-brightness write
   royalaxe keymap [-device id] [-json]       Read the 512-byte XL98 keymap
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
@@ -283,15 +283,19 @@ func runKeymap(args []string) error {
 
 func runSetBrightness(args []string) error {
 	fs := flag.NewFlagSet("set-brightness", flag.ContinueOnError)
-	value := fs.Int("value", -1, "main-light brightness, 1 through 4")
-	confirm := fs.Bool("confirm", false, "confirm this single main-light write")
+	value := fs.Int("value", -1, "main/side-light brightness, 1 through 4")
+	target := fs.String("target", "main", "light to adjust: main or side")
+	confirm := fs.Bool("confirm", false, "confirm this single brightness write")
 	device := fs.String("device", "", "hidraw node name or full device path")
 	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if !*confirm {
-		return errors.New("refusing to write: this sends one main-light SET; rerun with -confirm only after reading the safety notes")
+		return errors.New("refusing to write: this sends one brightness SET; rerun with -confirm only after reading the safety notes")
+	}
+	if *target != "main" && *target != "side" {
+		return errors.New("-target must be main or side")
 	}
 	if *value < 1 || *value > 4 {
 		return errors.New("-value must be between 1 and 4")
@@ -321,11 +325,21 @@ func runSetBrightness(args []string) error {
 	if len(before.Errors) != 0 {
 		return fmt.Errorf("refusing to write: preflight reads failed: %v", before.Errors)
 	}
-	if !control.MainBrightnessSupported(before) {
-		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light brightness is validated")
+	var old int
+	var after probe.Snapshot
+	if *target == "main" {
+		if !control.MainBrightnessSupported(before) {
+			return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light brightness is validated")
+		}
+		old = before.MainLight.Brightness
+		after, err = control.SetMainBrightness(dev, &before, *value)
+	} else {
+		if !control.SideBrightnessSupported(before) {
+			return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 side-light brightness is validated")
+		}
+		old = before.SideLight.Brightness
+		after, err = control.SetSideBrightness(dev, &before, *value)
 	}
-	old := before.MainLight.Brightness
-	after, err := control.SetMainBrightness(dev, &before, *value)
 	if err != nil {
 		return err
 	}
@@ -335,7 +349,11 @@ func runSetBrightness(args []string) error {
 		enc.SetIndent("", "  ")
 		return enc.Encode(after)
 	}
-	fmt.Printf("主灯亮度已更新: %d -> %d（已等待、回读验证为 %d）\n", old, *value, after.MainLight.Brightness)
+	label := "主灯"
+	if *target == "side" {
+		label = "侧灯"
+	}
+	fmt.Printf("%s亮度已更新: %d -> %d（已等待、回读验证通过）\n", label, old, *value)
 	return nil
 }
 

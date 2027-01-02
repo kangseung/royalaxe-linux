@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	cmdSetLEDParam byte = 0x07
+	cmdSetLEDParam  byte = 0x07
+	cmdSetSLEDParam byte = 0x08
 
 	// The exact model/firmware pair for which main-light brightness was
 	// written, read back and restored in the 2027-01-02 hardware test.
@@ -21,29 +22,51 @@ const (
 	validatedFW      = 0x0113
 
 	MainBrightnessCapability = "mainLight.brightness"
+	SideBrightnessCapability = "sideLight.brightness"
 )
+
+func validatedDevice(s probe.Snapshot) bool {
+	return s.ModelID != nil && *s.ModelID == validatedModelID &&
+		s.Firmware != nil && *s.Firmware == validatedFW
+}
 
 // MainBrightnessSupported is a conservative gate. The official HnG2 setter
 // covers more modes and models, but only this XL98 firmware was actually
 // written to in the lab.
 func MainBrightnessSupported(s probe.Snapshot) bool {
-	return s.ModelID != nil && *s.ModelID == validatedModelID &&
-		s.Firmware != nil && *s.Firmware == validatedFW &&
-		s.MainLight != nil
+	return validatedDevice(s) && s.MainLight != nil
+}
+
+func SideBrightnessSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.SideLight != nil
 }
 
 func AddCapabilities(s *probe.Snapshot) {
+	var capabilities []string
 	if MainBrightnessSupported(*s) {
-		s.WriteCapabilities = []string{MainBrightnessCapability}
-	} else {
-		s.WriteCapabilities = nil
+		capabilities = append(capabilities, MainBrightnessCapability)
 	}
+	if SideBrightnessSupported(*s) {
+		capabilities = append(capabilities, SideBrightnessCapability)
+	}
+	s.WriteCapabilities = capabilities
 }
 
 // MainBrightnessFrame builds the same frame as HnG2.setLightSetting for an
 // existing main-light state while preserving mode, speed, option and RGB.
 // The official setter uses checksum type BIT8, unlike the GET commands.
 func MainBrightnessFrame(light *probe.LightState, brightness int) ([protocol.ReportSize]byte, error) {
+	return brightnessFrame(cmdSetLEDParam, light, brightness, true)
+}
+
+// SideBrightnessFrame uses SET_SLEDPARAM (0x08). Its speed byte is stored raw
+// rather than as the main light's MAXSPEED-speed form; the XL98 capture and
+// official getSLEDParam agree on that difference.
+func SideBrightnessFrame(light *probe.LightState, brightness int) ([protocol.ReportSize]byte, error) {
+	return brightnessFrame(cmdSetSLEDParam, light, brightness, false)
+}
+
+func brightnessFrame(command byte, light *probe.LightState, brightness int, invertSpeed bool) ([protocol.ReportSize]byte, error) {
 	var frame [protocol.ReportSize]byte
 	if light == nil || brightness < 1 || brightness > 4 {
 		return frame, fmt.Errorf("brightness must be between 1 and 4")
@@ -56,9 +79,12 @@ func MainBrightnessFrame(light *probe.LightState, brightness int) ([protocol.Rep
 	if err != nil || len(b) != 3 {
 		return frame, fmt.Errorf("invalid RGB %q", light.RGB)
 	}
-	frame[0] = cmdSetLEDParam
+	frame[0] = command
 	frame[1] = byte(light.Mode)
-	frame[2] = byte(4 - light.Speed) // official setter stores MAXSPEED - speed
+	frame[2] = byte(light.Speed)
+	if invertSpeed {
+		frame[2] = byte(4 - light.Speed) // official main setter stores MAXSPEED - speed
+	}
 	frame[3] = byte(brightness)
 	frame[4] = byte(light.Option)
 	frame[5], frame[6], frame[7] = b[0], b[1], b[2]

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 — side-light brightness validation
+
+- Validated side-light brightness through `SET_SLEDPARAM 0x08` on XL98 firmware
+  0x0113: 4→3, three-second post-write silence, readback 3, restore 4, and state
+  comparison against the pre-write snapshot.
+- Added `-target side` to `set-brightness`; the dashboard now offers brightness
+  controls on both light cards. Web requests accept `target: "main"|"side"` and
+  the write capability list includes both fields.
+- Side-light speed is encoded/decoded raw, unlike the main light's `4 - byte`;
+  both write frame layouts and BIT8 checksums have unit tests and hardware
+  evidence.
+- Default mode remains read-only; both writes stay gated to XL98 firmware 0x0113
+  and require explicit opt-in.
+
 ## 0.3.0 — read-only XL98 keymap
 
 - Added an eight-page `GET_KEYMATRIX 0x89` reader. Because its 64-byte replies do

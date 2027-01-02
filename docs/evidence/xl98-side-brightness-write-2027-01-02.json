@@ -1,0 +1,40 @@
+{
+  "description": "Real-hardware XL98 side-light brightness write/readback/restore test, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "sideLight.brightness",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_SLEDPARAM 0x08",
+  "before": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "afterWrite": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 3,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "afterRestore": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "rawSideLightBefore": "8801000408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawSideLightAfterWrite": "8801000308fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawSideLightAfterRestore": "8801000408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": [],
+  "deviceStateSameAfterRestoreExceptTimePathAndCapabilityMetadata": true
+}

@@ -76,3 +76,44 @@ func SetMainBrightness(t protocol.Transport, before *probe.Snapshot, brightness 
 	}
 	return after, nil
 }
+
+// SetSideBrightness is the side-light equivalent of SetMainBrightness. It is
+// a separate function so the command byte and speed encoding stay explicit.
+func SetSideBrightness(t protocol.Transport, before *probe.Snapshot, brightness int) (probe.Snapshot, error) {
+	if !SideBrightnessSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("side-light write is not validated for this model/firmware")
+	}
+	if brightness < 1 || brightness > 4 {
+		return probe.Snapshot{}, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	if before.SideLight.Brightness == brightness {
+		after := *before
+		AddCapabilities(&after)
+		return after, nil
+	}
+	frame, err := SideBrightnessFrame(before.SideLight, brightness)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send side-light brightness write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.SideLight == nil {
+		return after, fmt.Errorf("readback did not contain side-light state")
+	}
+	if after.SideLight.Brightness != brightness {
+		return after, fmt.Errorf("readback brightness is %d, wanted %d", after.SideLight.Brightness, brightness)
+	}
+	sameOtherFields := *after.SideLight
+	sameOtherFields.Brightness = before.SideLight.Brightness
+	if sameOtherFields != *before.SideLight {
+		return after, fmt.Errorf("readback changed fields other than brightness")
+	}
+	return after, nil
+}

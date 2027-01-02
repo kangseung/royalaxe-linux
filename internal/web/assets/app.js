@@ -192,15 +192,16 @@
     $("snapshot-subtitle").textContent = modelBits.join(" · ");
   }
 
-  function lightCard(kind, light, allowBrightnessWrite = false) {
+  function lightCard(kind, light, target, allowBrightnessWrite = false) {
     if (!light) return `<div class="light-empty">没有读到 ${escapeHTML(kind)} 状态</div>`;
     const color = /^#[0-9a-f]{6}$/i.test(light.rgb) ? light.rgb : "#282822";
+    const targetName = target === "main" ? "主灯" : "侧灯";
     const brightnessButtons = [1, 2, 3, 4].map((value) => {
       const active = value === light.brightness;
-      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-brightness="${value}" aria-pressed="${active}" aria-label="主灯亮度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
+      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-target="${target}" data-brightness="${value}" aria-pressed="${active}" aria-label="${targetName}亮度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
     }).join("");
     const editor = allowBrightnessWrite
-      ? `<div class="brightness-control"><span><small>已验证写入</small>主灯亮度</span><span class="brightness-buttons" role="group" aria-label="主灯亮度">${brightnessButtons}</span></div>`
+      ? `<div class="brightness-control"><span><small>已验证写入</small>${targetName}亮度</span><span class="brightness-buttons" role="group" aria-label="${targetName}亮度">${brightnessButtons}</span></div>`
       : "";
     return `<article class="light-card" style="--glow:${color}">
       <div class="light-top">
@@ -220,13 +221,14 @@
     const device = state.devices.find((d) => d.node === snapshot.path);
     renderDevices();
     renderStats(snapshot, device);
-    const canWriteBrightness = state.writeEnabled &&
-      Array.isArray(snapshot.writeCapabilities) &&
-      snapshot.writeCapabilities.includes("mainLight.brightness");
-    $("lighting-panel").innerHTML = lightCard("主灯效", snapshot.mainLight, canWriteBrightness) +
-      lightCard("侧灯效", snapshot.sideLight, false);
+    const capabilities = Array.isArray(snapshot.writeCapabilities) ? snapshot.writeCapabilities : [];
+    const canWriteMain = state.writeEnabled && capabilities.includes("mainLight.brightness");
+    const canWriteSide = state.writeEnabled && capabilities.includes("sideLight.brightness");
+    const canWriteBrightness = canWriteMain || canWriteSide;
+    $("lighting-panel").innerHTML = lightCard("主灯效", snapshot.mainLight, "main", canWriteMain) +
+      lightCard("侧灯效", snapshot.sideLight, "side", canWriteSide);
     $("lighting-panel").querySelectorAll("button[data-brightness]").forEach((button) => {
-      button.addEventListener("click", () => setMainBrightness(Number(button.dataset.brightness)));
+      button.addEventListener("click", () => setBrightness(button.dataset.target, Number(button.dataset.brightness)));
     });
     $("snapshot-pill").textContent = canWriteBrightness ? "只读 + 亮度写入" : "只读";
 
@@ -285,14 +287,18 @@
   $("copy-json").addEventListener("click", copyExport);
   $("read-keymap").addEventListener("click", loadKeymap);
 
-  async function setMainBrightness(value) {
+  async function setBrightness(target, value) {
     if (!state.writeEnabled || !state.snapshot || state.writeBusy) return;
+    const capability = target === "main" ? "mainLight.brightness" : "sideLight.brightness";
+    const lightKey = target === "main" ? "mainLight" : "sideLight";
+    const targetName = target === "main" ? "主灯" : "侧灯";
+    const light = state.snapshot[lightKey];
     if (!Array.isArray(state.snapshot.writeCapabilities) ||
-        !state.snapshot.writeCapabilities.includes("mainLight.brightness") ||
-        !state.snapshot.mainLight || value === state.snapshot.mainLight.brightness) return;
-    const old = state.snapshot.mainLight.brightness;
+        !state.snapshot.writeCapabilities.includes(capability) ||
+        !light || value === light.brightness) return;
+    const old = light.brightness;
     const confirmed = window.confirm(
-      `即将发送已验证的主灯亮度写入：${old} → ${value}。\n\n` +
+      `即将发送已验证的${targetName}亮度写入：${old} → ${value}。\n\n` +
       "写入后程序会至少 3 秒不发送任何命令，再回读状态。\n不会发送其他写入。继续？"
     );
     if (!confirmed) return;
@@ -302,7 +308,7 @@
       const response = await fetch("/api/light/brightness", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
-        body: JSON.stringify({ node: state.snapshot.path, brightness: value }),
+        body: JSON.stringify({ node: state.snapshot.path, target, brightness: value }),
       });
       let payload;
       try { payload = await response.json(); }
@@ -311,7 +317,7 @@
       state.snapshot = payload;
       renderSnapshot(payload);
       showOnly("snapshot");
-      toast(`主灯亮度已写入并回读确认：${old} → ${value}`);
+      toast(`${targetName}亮度已写入并回读确认：${old} → ${value}`);
     } catch (error) {
       toast("写入未确认：" + error.message);
     } finally {
@@ -326,10 +332,10 @@
     $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 实验性写入" : "只读预览";
     $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
     $("write-mode-note").textContent = state.writeEnabled
-      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 主灯亮度；改键、宏和其他写入未开放。"
-      : "默认只读；只有显式开启实验写入后，才会发送已验证的主灯亮度 SET。";
+      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 主灯/侧灯亮度；改键、宏和其他写入未开放。"
+      : "默认只读；只有显式开启实验写入后，才会发送已验证的主灯/侧灯亮度 SET。";
     $("write-note").textContent = state.writeEnabled
-      ? "只有主灯亮度写入已实测；改键、宏、屏幕与刷机仍未开放。"
+      ? "只有主灯/侧灯亮度写入已实测；改键、宏、屏幕与刷机仍未开放。"
       : "改键、宏、屏幕与刷机尚未开放。";
     document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
     if (state.snapshot) renderSnapshot(state.snapshot);
