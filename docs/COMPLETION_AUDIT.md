@@ -1,4 +1,4 @@
-# v1.3.0 交付审计（含 XL98 屏幕素材库上传与显示切换）
+# v1.4.0 交付审计（桌面式无参数入口 + XL98 屏幕素材库上传与显示切换）
 
 审计日期：2027-01-03。项目：<https://github.com/kangseung/royalaxe-linux>。
 
@@ -22,7 +22,9 @@ XL98 屏幕预设素材库解析、预览、上传与 USER/时钟切换。自定
 - `royalaxe` CLI：`devices`、`probe`、`keymap`、`screen`、`set-brightness`、
   `set-speed`、`set-solid`、`set-breath`、`set-side-solid`、
   `set-side-breath`、`serve`、`version`。
-- 只读本地仪表盘（默认 `serve`）及 opt-in 写入（`serve --allow-experimental-writes`）。
+- v1.4.0 无参数/双击 `royalaxe` 就启动并自动打开本地控制台，默认启用已验证的
+  灯光和屏幕控制，顶栏有“退出客户端”。`royalaxe ui --read-only` 是只读界面；
+  旧式 `serve` 仍是只读入口，需要 `--allow-experimental-writes` 才写。
 - 公开的协议、静态分析、干净室说明、硬件验证和脱敏证据。
 
 ## 已验证的能力（XL98，USB `0x3151:0x4015`，型号 ID 932，固件 0x0113）
@@ -46,8 +48,9 @@ XL98 屏幕预设素材库解析、预览、上传与 USER/时钟切换。自定
 | 侧灯 Breath `#0000FF`（固定速度 2），并恢复常亮 | `xl98-side-breath-write-2027-01-02.json` |
 
 所有写入均经过 `GET_INFOR` + `GET_REV` 前置检查，只针对该型号/固件，写入后
-完全静默 3 秒，再做稀疏 `GET_REV` 确认和回读；失败不自动重试。写入默认关闭，
-需要 CLI `-confirm`，Web 需要 `--allow-experimental-writes`、同源和确认请求头。
+完全静默 3 秒，再做稀疏 `GET_REV` 确认和回读；失败不自动重试。v1.4.0 的桌面
+入口默认启用已验证的写入，但每次写入需界面确认、同源和确认请求头；旧式 `serve`
+与 CLI 写入命令仍分别需要 `--allow-experimental-writes` / `-confirm`。
 灯光实验后，真机都恢复到写入前的状态。屏幕测试开始时原 USER 动画内容未知且
 无法回读，已被 BK/CubeyStare 测试覆盖；最终停留在 **USER(mode 66) + 已上传 BK**。
 屏幕写入没有像素回读，仅凭 A9 握手、全部块发送、静默与模式回读；不能声称逐点显示正确。
@@ -73,8 +76,8 @@ Windows HUB v1.0.5 灯光页的对照：XL98 模式中文名、亮度 0–4 的�
 ```bash
 go test -count=1 ./...
 go vet ./...
-make linux-amd64 VERSION=1.3.0
-make linux-arm64 VERSION=1.3.0
+make linux-amd64 VERSION=1.4.0
+make linux-arm64 VERSION=1.4.0
 ```
 
 `docs/HARDWARE_VALIDATION.md` 记录了实机过程、帧、静默策略和固件怪癖；

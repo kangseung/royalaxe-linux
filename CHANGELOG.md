@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.4.0 — desktop-style zero-argument launcher
+
+- The main entry is now simply `royalaxe` with no subcommand: it starts the
+  local dashboard, opens the browser automatically and enables the already
+  validated light/screen controls. Double-clicking the Linux/Windows binary
+  now lands directly in the full UI instead of printing a CLI usage screen.
+- Added `royalaxe ui` as the explicit alias with `--read-only`, `--no-open`,
+  `--addr` and `--screen-library`. `royalaxe ui --read-only` restores a
+  read-only interface. The older `royalaxe serve` entry remains read-only by
+  default for scripts and existing users.
+- The desktop launcher falls back to a free loopback port when the default
+  `127.0.0.1:8787` is busy, and adds a top-bar “退出客户端” button backed by
+  `POST /api/quit` (POST only, same-origin, `X-Royalaxe-Quit: confirm`).
+- Rewrote README onboarding around double-click → browser UI → import the
+  official `.scr` via the file picker. CLI references now marked optional /
+  advanced. Updated SECURITY, audit, protocol and screen docs for the new
+  default; model/firmware/screen-version gates and per-action confirmations
+  are unchanged.
+- Added quit-endpoint tests; `go test ./...`, `go vet ./...` and JS syntax
+  checks pass. Version bumped to 1.4.0 for all release builds.
+
 ## 1.3.0 — XL98 screen preset library and validated screen upload
 
 - Added `internal/screen`: strict parser for the user-supplied official

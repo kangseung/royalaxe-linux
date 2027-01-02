@@ -163,8 +163,9 @@ option 7 / `#0000FF`，再恢复原常亮状态。该分支的最小验证使用
 下 speed 2→3（帧头 `08 02 03 04 07 00 00 ff e8`），回读确认后恢复原状态。
 CLI `set-speed -target side` 与 `/api/light/speed {"target":"side"}` 均可用。
 
-这条写入在实现上被硬门控为 `ModelID == 932 && Firmware == 0x0113`，默认关闭：
-CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确认请求头。
+这条写入在实现上被硬门控为 `ModelID == 932 && Firmware == 0x0113`。v1.4.0 的
+无参数桌面控制台默认开放已验证写入，但每次写入仍需界面确认和确认请求头；旧式
+`serve` 默认只读，需 `--allow-experimental-writes`，单独的 CLI 写命令需 `-confirm`。
 其他灯光字段、其他型号/固件、改键、宏和刷机都没有实现；官方前端里虽然能看到
 这些代码结构，但不等于已验证。屏幕素材库与模式切换已按第 6、7 节单独验证。
 
@@ -220,7 +221,8 @@ CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确
    `年高 年低 月 日 时 分 秒 00`，byte 7 为 BIT7 校验（0xD7）。
 
 安全门：只有 `GET_INFOR` 型号 932、`GET_REV` 0x0113、`GET_SCREENVERSION`
-0x0107 并通过写前完整 GET 才发送；CLI 要求 `-confirm`，网页要求
-`--allow-experimental-writes` 与确认头。没有像素回读证据；当前只凭 A9 握手、块发送、
+0x0107 并通过写前完整 GET 才发送。v1.4.0 无参数控制台默认允许这些已验证操作，
+但仍要界面确认与确认头；`royalaxe ui --read-only` 或旧式 `serve` 默认禁止写入。
+CLI 写命令要求 `-confirm`。没有像素回读证据；当前只凭 A9 握手、块发送、
 额外 3 秒静默和 `GET_OLEDEFFECT` 模式回读报告结果。详细限制见
 [SCREEN_EFFECT.md](SCREEN_EFFECT.md)。

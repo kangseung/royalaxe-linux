@@ -36,6 +36,7 @@ type Handler struct {
 	probeMu       sync.Mutex
 	allowWrites   bool
 	screenLibrary string
+	requestQuit   func()
 }
 
 type Options struct {
@@ -46,12 +47,16 @@ type Options struct {
 	// used by the screen library and apply endpoints. The file remains user
 	// supplied and is never embedded or downloaded by the server.
 	ScreenLibrary string
+	// Quit, when set by the desktop launcher, stops the local HTTP server.
+	// Without it the quit endpoint is unavailable instead of pretending to
+	// close something the handler does not own.
+	Quit func()
 }
 
 func New(version string) http.Handler { return NewWithOptions(version, Options{}) }
 
 func NewWithOptions(version string, opts Options) http.Handler {
-	h := &Handler{version: version, mux: http.NewServeMux(), allowWrites: opts.AllowWrites, screenLibrary: opts.ScreenLibrary}
+	h := &Handler{version: version, mux: http.NewServeMux(), allowWrites: opts.AllowWrites, screenLibrary: opts.ScreenLibrary, requestQuit: opts.Quit}
 	sub, _ := fs.Sub(assets, "assets")
 	h.mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(sub))))
 	h.mux.HandleFunc("/", h.index)
@@ -69,6 +74,7 @@ func NewWithOptions(version string, opts Options) http.Handler {
 	h.mux.HandleFunc("/api/screen/import", h.screenImport)
 	h.mux.HandleFunc("/api/screen/apply", h.screenApply)
 	h.mux.HandleFunc("/api/screen/animation", h.screenAnimation)
+	h.mux.HandleFunc("/api/quit", h.quitServer)
 	h.mux.HandleFunc("/api/healthz", h.health)
 	return noCache(h.mux)
 }

@@ -499,6 +499,28 @@
     }
   }
 
+  async function quitDesktopClient() {
+    if (!window.confirm("关闭 ROYALAXE Linux 本地控制台？\n\n关闭后这个页面将失去连接；需要时重新启动 royalaxe 即可。")) return;
+    const button = $("quit-client");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/quit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Royalaxe-Quit": "confirm" },
+        body: "{}",
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `关闭失败（HTTP ${response.status}）`);
+      document.title = "ROYALAXE Linux · 已退出";
+      document.body.innerHTML = '<main class="shutdown-screen"><div class="brand-mark">R</div><h1>本地控制台已关闭</h1><p>可以关闭这个页面。<br />再次双击 <strong>royalaxe</strong> 即可重新打开。</p></main>';
+    } catch (error) {
+      button.disabled = false;
+      toast("没有关闭：" + error.message);
+    }
+  }
+
   function renderSnapshot(snapshot) {
     const device = state.devices.find((d) => d.node === snapshot.path);
     renderDevices();
@@ -518,7 +540,7 @@
     $("set-main-breath")?.addEventListener("click", setMainBreath);
     $("set-side-solid")?.addEventListener("click", setSideSolid);
     $("set-side-breath")?.addEventListener("click", setSideBreath);
-    $("snapshot-pill").textContent = canWrite ? "只读 + 已验证写入" : "只读";
+    $("snapshot-pill").textContent = canWrite ? "控制台 · 已验证写入" : "只读";
 
     const screenEffect = snapshot.oledEffect;
     if (screenEffect) {
@@ -588,6 +610,7 @@
     importScreenLibrary(event.target.files && event.target.files[0]);
   });
   $("screen-filter").addEventListener("input", applyScreenFilter);
+  $("quit-client").addEventListener("click", quitDesktopClient);
 
   async function setBrightness(target, value) {
     if (!state.writeEnabled || !state.snapshot || state.writeBusy) return;
@@ -817,15 +840,18 @@
   requestJSON("/api/info").then((info) => {
     $("app-version").textContent = "v" + info.version;
     state.writeEnabled = Boolean(info.writeEnabled);
-    $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 已验证写入" : "只读预览";
-    $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
+    $("mode-pill-text").textContent = state.writeEnabled ? "控制台 · 已验证写入" : "只读预览";
+    $("mode-eyebrow").textContent = state.writeEnabled ? "LOCAL CONTROL DECK · VALIDATED WRITES" : "READ-ONLY · FIELD TEST BUILD";
     $("write-mode-note").textContent = state.writeEnabled
-      ? "写入仅限已实机验证的 XL98 / 固件 0x0113：灯光亮度、速度、模式颜色，以及屏幕素材库上传与 USER/时钟显示切换；改键、宏和其他写入未开放。"
-      : "默认只读；不会发送灯光或屏幕 SET。屏幕素材库仍可导入和预览。";
+      ? "已验证的灯光与屏幕控制已开启；每次写入仍需在界面里确认，且只对 XL98 / 固件 0x0113 生效。"
+      : "只读模式：不会发送灯光或屏幕 SET。屏幕素材库仍可导入和预览。";
     $("write-note").textContent = state.writeEnabled
-      ? "灯光和屏幕素材库写入已实机验证；改键、宏、自定义画板与刷机仍未开放。"
-      : "默认只读；屏幕素材库可导入预览，改键、宏与刷机未开放。";
-    document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
+      ? "灯光与屏幕素材库写入已实机验证；改键、宏、自定义画板与刷机仍未开放。"
+      : "只读模式：屏幕素材库可导入预览；改键、宏与刷机未开放。";
+    if (!state.writeEnabled) {
+      $("welcome-copy").textContent = "这是独立编写的 Linux 客户端只读控制台。它通过内核 hidraw 直接读取固件、电量、回报率、配置档和灯效状态；本次启动没有开启灯光或屏幕写入。";
+    }
+    document.title = state.writeEnabled ? "ROYALAXE Linux · 本地控制台" : "ROYALAXE Linux · 只读仪表盘";
     if (state.snapshot) renderSnapshot(state.snapshot);
     if (state.screenLibraryLoaded) renderScreenLibrary();
     else loadScreenLibrary(false);

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>ROYALAXE Linux · 只读仪表盘</title>
+    <title>ROYALAXE Linux · 本地控制台</title>
     <link rel="stylesheet" href="/assets/style.css" />
     <script src="/assets/app.js" defer></script>
   </head>
@@ -21,8 +21,9 @@
         </span>
       </a>
       <div class="topbar-meta">
-        <span id="mode-pill" class="pill pill-safe"><span class="pulse"></span><span id="mode-pill-text">只读预览</span></span>
+        <span id="mode-pill" class="pill pill-safe"><span class="pulse"></span><span id="mode-pill-text">本地控制台</span></span>
         <a class="text-link" href="/api/info" target="_blank" rel="noreferrer">状态 JSON ↗</a>
+        <button id="quit-client" class="text-link quit-link" type="button" title="关闭本地控制台服务">退出客户端</button>
       </div>
     </header>
 
@@ -50,7 +51,7 @@
             <li>关闭 ROYALAXE HUB / 官方驱动，避免抢占设备。</li>
             <li>确认使用 USB 数据线或 2.4G 接收器。</li>
             <li>如提示权限不足，安装仓库的 udev 规则后重新插拔。</li>
-            <li id="write-mode-note">默认只读；只有显式开启实验写入后，才会发送已验证的亮度、速度与模式 SET。</li>
+            <li id="write-mode-note">正在确认本次启动的写入权限…</li>
           </ol>
         </div>
         <footer class="rail-foot">
@@ -61,16 +62,16 @@
 
       <section class="workspace" aria-live="polite">
         <div id="welcome" class="welcome">
-          <div id="mode-eyebrow" class="eyebrow">READ-ONLY · FIELD TEST BUILD</div>
+          <div id="mode-eyebrow" class="eyebrow">LOCAL CONTROL DECK · VALIDATED WRITES</div>
           <h2>先把键盘的真实状态<br /><em>读清楚。</em></h2>
           <p id="welcome-copy">
-            这是独立编写的 Linux 客户端预览版。它通过内核 <code>hidraw</code> 直接读取固件、电量、回报率、配置档和灯效状态，
-            默认只读；只有显式开启实验写入后，才会发送已验证的亮度、速度与模式 SET。
+            这是独立编写的 LINUX 客户端控制台。它通过内核 <code>hidraw</code> 直接读取固件、电量、回报率、配置档和灯效状态，
+            也可以从界面里控制已验证的灯光和屏幕素材库；所有写入都需要你逐次确认。
           </p>
           <div class="welcome-notes">
             <div><span>01</span><p>不需要 Wine，不需要官方 Electron 外壳。</p></div>
             <div><span>02</span><p>界面只监听本机回环地址，不上传设备数据。</p></div>
-            <div><span>03</span><p id="write-note">改键、宏、屏幕与刷机尚未开放。</p></div>
+            <div><span>03</span><p id="write-note">只在界面里开放已验证的功能；改键、宏与刷机仍未开放。</p></div>
           </div>
         </div>
 

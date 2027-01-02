@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.3.0：经 XL98
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.4.0：经 XL98
 真机验证的范围受限 Linux 客户端**：不依赖 Wine 或官方 Electron 外壳，通过 Linux
 `hidraw` 直接读取键盘状态、写入已验证的灯效，并把用户自备的官方 Windows HUB
 屏幕素材库上传到键盘；本机回环地址提供带动态预览的网页仪表盘。
@@ -31,15 +31,15 @@ Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 | 屏幕预设上传（仅 XL98 / 固件 0x0113 / screen 0x0107） | **Linux CLI 与 Web API 已真机上传 BK（4 帧 / 100 块）；与官方 HUB 的 BK、CubeyStare 抓包逐字节一致**；协议没有像素回读 |
 | “动画显示”切换（USER ↔ 时钟） | **已实机发送 `SET_OLEDEFFECT 0x2B`，时钟模式另发 `SET_OLEDCLOCK 0x28`；`66 ↔ 64` 已回读确认** |
 | 只读：键位表（8 页、512 字节、128 个 4 字节槽位） | 已实现；XL98 USB / 0x0113 真机读取，和出厂默认矩阵一致 |
-| 主灯、侧灯亮度写入（仅 XL98 / 固件 0x0113） | **两灯均实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
-| 主灯、侧灯速度写入（仅 XL98 / 固件 0x0113） | **主灯 2→3→2；侧灯常亮 0→3→0 与呼吸 2→3**；默认关闭 |
-| 主灯常亮模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到常亮蓝色并恢复繁星点点状态**；默认关闭，需显式开启实验写入 |
+| 主灯、侧灯亮度写入（仅 XL98 / 固件 0x0113） | **两灯均实机写入并恢复 4→3→4**；无参数控制台默认可用，每次界面确认 |
+| 主灯、侧灯速度写入（仅 XL98 / 固件 0x0113） | **主灯 2→3→2；侧灯常亮 0→3→0 与呼吸 2→3**；无参数控制台默认可用，每次界面确认 |
+| 主灯常亮模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到常亮蓝色并恢复繁星点点状态**；无参数控制台默认可用，每次界面确认 |
 | 主灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复繁星点点状态**；速度需在呼吸模式内用 set-speed 单独设置 |
-| 侧灯常亮颜色（仅 XL98 / 固件 0x0113） | **已实机切到 `#0000FF` 并恢复原 `#FAFFFA`**；默认关闭 |
+| 侧灯常亮颜色（仅 XL98 / 固件 0x0113） | **已实机切到 `#0000FF` 并恢复原 `#FAFFFA`**；无参数控制台默认可用，每次界面确认 |
 | 侧灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复常亮**；仅开放已验证的固定 speed 2 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
 | Windows 开发探针（可选） | 同一 CLI 的 SetupAPI/HID 后端；已用它完成 XL98 的灯光与屏幕真机验证；不是正式发布目标 |
-| 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
+| 本机网页仪表盘与 JSON 导出 | 已实现；无参数启动即打开浏览器控制台，含完整已验证控制与退出按钮 |
 | 自定义画板、文字、橡皮擦、加减帧、我的作品、其他灯效模式 / RGB、改键、宏、刷新率 | **尚未实现** |
 | 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，不在当前验证范围 |
 
@@ -48,9 +48,10 @@ Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 全部成功且解码一致，并额外验证了可选的 `GET_OLEDEFFECT 0xAB`；
 详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
 Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75 和
-2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启写入之后，才会发送已验证的
-灯光 SET、屏幕素材块或屏幕模式 SET。屏幕上传已在 XL98 / 固件 0x0113 / screen
-0x0107 上用本仓库的 Windows 构建完成，Linux 主机上的实体连接仍待验证。
+2.4G 接收器还没有真机结果。**无参数启动的 `royalaxe` 控制台默认开放已验证的灯光和
+屏幕控制**；每次写入仍要在界面里确认。`probe` 永远只读，旧式 `serve` 入口仍默认
+只读（需 `--allow-experimental-writes` 才写）。屏幕上传已在 XL98 / 固件 0x0113 /
+screen 0x0107 上用本仓库的 Windows 构建完成，Linux 主机上的实体连接仍待验证。
 它不是完整替代品。
 
 ## 为什么重写而不是把 Mac 版搬过来
@@ -61,82 +62,69 @@ macOS 包是 Electron 应用加一个 x86_64 Mach-O 的 Rust `iot_driver`，渲�
 也会把厂商的代码与素材一起公开。这个项目只保留可公开的协议事实，传输层和界面
 全部重新编写。更完整的静态分析见 [docs/STATIC_ANALYSIS.md](docs/STATIC_ANALYSIS.md)。
 
-## 快速开始
+## 直接启动（主入口，日常不需要命令行）
 
 要求：Linux x86_64 或 arm64，内核已启用 `CONFIG_HIDRAW`；需要能读取
 `/dev/hidraw*` 的权限。程序只监听 `127.0.0.1`，不访问网络或上传遥测。
 
+从发布页下载 `royalaxe-linux-amd64.tar.gz` 或 `arm64`，解压后**双击
+`royalaxe-linux-<arch>/royalaxe`**（文件管理器询问时选“运行”）。它会立刻：
+
+1. 在 `127.0.0.1:8787` 启动本地控制台；端口被占用会自动选空闲端口；
+2. 自动打开浏览器——浏览器里的页面就是客户端界面；
+3. 默认开放已验证的灯光与屏幕素材库控制，每次写入仍有确认框和型号门槛；
+4. 顶栏有“退出客户端”，点它即可停止本地服务。
+
+终端用户等价地只需一条无参数命令：
+
 ```bash
-# 在发布页下载对应架构的 royalaxe-linux-<arch>.tar.gz 后：
 tar -xzf royalaxe-linux-amd64.tar.gz
 cd royalaxe-linux-amd64
+./royalaxe
+```
 
-# 1. 安装本仓库提供的 udev 规则（只匹配 ROYALAXE 的已知 VID/PID）
+不需要 `serve`、`set-*`、`screen` 等子命令；它们只保留给脚本和诊断。想以
+只读界面启动时用 `./royalaxe ui --read-only`。
+
+如果界面提示没有权限，在解压目录里安装一次 udev 规则并重新插拔键盘 / 接收器：
+
+```bash
 sudo install -Dm644 contrib/99-royalaxe.rules /etc/udev/rules.d/99-royalaxe.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=hidraw
-# 然后重新插拔键盘 / 2.4G 接收器
-
-# 2. 看是否能识别到配置接口
-./royalaxe devices
-# 没有候选时，可以只看系统枚举（绝不发送查询）：
-./royalaxe devices --all-hid
-
-# 3. 只读探测（指定 devices 输出里的 hidraw 名称）
-./royalaxe probe --device hidraw2
-
-# 4. 打开本地仪表盘，默认 http://127.0.0.1:8787/
-./royalaxe serve
-# 不想自动开浏览器：
-./royalaxe serve --no-open
-# 只有已验证的 XL98 / 固件 0x0113 才可显式开启灯光与屏幕写入：
-./royalaxe serve --allow-experimental-writes
-
-# 5. 导入你自己从官方 Windows HUB 取得的 XL98 素材库（不会下载或打包素材）：
-./royalaxe screen import -from /path/to/Dev/kb/XL98/PresetScrWork.scr
-./royalaxe screen library
-
-# 6. 用 CLI 上传一个已确认的预设；需要 -confirm
-./royalaxe screen apply -name BK -confirm
-# 屏幕切到时钟后再切回已上传的 USER 动画：
-./royalaxe screen animation -off -confirm
-./royalaxe screen animation -on -confirm
 ```
 
-从源码构建和测试：
+在界面里：左侧选择 XL98 → 灯光卡片直接调亮度、速度、颜色；屏幕素材库点
+“导入 PresetScrWork.scr…”选择你自己的官方 Windows HUB 文件，再点“应用”；
+顶栏“退出客户端”结束服务。下方都是可选的**进阶 CLI 参考**，不影响日常使用。
+
+### 从源码构建和测试
 
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=1.3.0
-make linux-arm64 VERSION=1.3.0
+make linux-amd64 VERSION=1.4.0
+make linux-arm64 VERSION=1.4.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.3.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.4.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
 （源码构建产物名带架构后缀，例如 `dist/royalaxe-linux-amd64`；发布 tar.gz 内统一叫
-`royalaxe`。上面快速开始使用的是后者。）
+`royalaxe`。）
 
 ### 先在 Windows 上做验证（可选）
 
-如果你暂时没有 Linux 测试机，仓库里的同一个探针也可以在本机 Windows 上编译运行。
-默认只读，用来先验证 E75/XL98 的 GET 协议；只有加 `--allow-experimental-writes`
-或使用带 `-confirm` 的已验证灯光/屏幕命令才会写入。它不是最终发布目标，不会出现在
-Linux 发布 tar.gz 里，也不会打开蓝牙。
+如果没有 Linux 测试机，可以在 Windows 编译同一个入口并直接运行（无参数同样会
+打开控制台）。Windows 后端使用 `SetupAPI` 和 `HidD_SetFeature` / `HidD_GetFeature`，
+不会安装驱动，不需要管理员权限。关闭官方 ROYALAXE HUB 后用 USB 或 2.4G 接入即可。
+完整说明见 [docs/WINDOWS_PROBE.md](docs/WINDOWS_PROBE.md)。
 
 ```powershell
 go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
-.\dist\royalaxe-windows-amd64.exe devices --json
-.\dist\royalaxe-windows-amd64.exe probe --json
-.\dist\royalaxe-windows-amd64.exe serve --no-open
+.\dist\royalaxe-windows-amd64.exe
 ```
-
-Windows 后端使用 `SetupAPI` 枚举 HID 接口，用 `HidD_SetFeature` /
-`HidD_GetFeature` 收发同样的 report ID 0 + 64 字节 buffer；不会安装驱动，不需要
-管理员权限。用 USB 数据线或 2.4G 接收器接入并关闭 ROYALAXE HUB 后，把 `probe --json`
-的输出保存下来即可。完整说明见 [docs/WINDOWS_PROBE.md](docs/WINDOWS_PROBE.md)。
 
 ## 已覆盖的硬件家族
 
@@ -154,6 +142,8 @@ macOS 支持表的 `0x3151:0x401x` 不同。这个有线入口暂时列为实验
 能读出数据。蓝牙和不在型号表里的贴牌固件不在当前范围内。
 
 ## 默认发送什么，以及已验证的灯光写入
+
+本节是进阶 CLI / 脚本参考；日常直接双击 `royalaxe` 使用上面的无参数控制台即可。
 
 只发送下列 GET 命令：
 
@@ -231,8 +221,9 @@ option 7、RGB `#0000FF`），静默回读确认后发送原状态帧
 # 侧灯切到呼吸并设置颜色（固定已验证 speed 2）
 ./royalaxe set-side-breath -color 0000FF -confirm
 
-# 或者显式开启网页的写入开关；不加这个参数时始终只读
+# 旧式 serve 入口仍默认只读；加这个参数才开放已验证写入
 ./royalaxe serve --allow-experimental-writes
+# 日常桌面控制台等价于上面这条，但不需要任何参数：./royalaxe
 ```
 
 写入前会再次完整读取并检查 `GET_INFOR` + `GET_REV`；不匹配就拒绝。屏幕写入还检查
@@ -333,8 +324,10 @@ docs/                    静态分析、协议、支持列表与安全说明
 - 第三方公开参考和完整的 MIT 声明在 [NOTICE.md](NOTICE.md)。
 - 逆向的合法性、原厂 EULA 的限制与商标使用因地区而异；在公开仓库前请阅读
   [docs/CLEAN_ROOM_NOTES.md](docs/CLEAN_ROOM_NOTES.md)，必要时向厂商取得授权。
-- 本地仪表盘没有登录机制，**只应绑定回环地址**；不要把 `serve` 暴露到公网。
+- 本地仪表盘没有登录机制，**只应绑定回环地址**；不要把 `serve` 或桌面入口暴露到公网。
   安全模型见 [SECURITY.md](SECURITY.md)。
 
-这不是官方 Linux 客户端，也不承诺固件兼容性。默认只读；每个新增写入都必须有
+这不是官方 Linux 客户端，也不承诺固件兼容性。无参数控制台默认开放的是已列入
+验证矩阵的 XL98 灯光/屏幕写入，每次写入仍要在界面确认；`probe` 和旧式 `serve`
+仍默认只读，想以只读界面启动用 `royalaxe ui --read-only`。每个新增写入都必须有
 实机往返证据后再开放。

@@ -2,33 +2,42 @@
 
 ## Scope
 
-This is a local hardware diagnostic client whose **default mode is read-only**.
-It sends HID Feature Reports only to a hidraw interface whose USB/HID identity
-is in its small ROYALAXE allow-list and whose report descriptor has the vendor
-collection usage (`0xffff:2`).
+This is a local hardware control client. The diagnostic `probe` command and the
+legacy `serve` command are read-only by default. The normal zero-argument /
+desktop launcher opens the same dashboard with the individually validated
+light and screen writes **enabled by design**; `royalaxe ui --read-only`
+restores a read-only interface. It sends HID Feature Reports only to a hidraw
+interface whose USB/HID identity is in its small ROYALAXE allow-list and whose
+report descriptor has the vendor collection usage (`0xffff:2`).
 
 Validated writes on XL98 firmware 0x0113 are main/side-light brightness and
 speed, main-light AlwaysOn/Breath color, side-light AlwaysOn/Breath color,
 screen-preset uploads (screen version 0x0107), and the USER/LedClock screen
-mode switch. All are closed by default and require either a confirmed CLI
-command or a dashboard started with `--allow-experimental-writes`, the explicit
-write header and a same-origin request. Light writes and screen-mode changes
-wait three seconds with no commands, then read back. A screen upload sends only
-the selected preset's validated frame blocks after an A9 readiness handshake;
-it does not retry a failed block. Other lighting fields, custom screen editing,
-firmware flashing, bootloader entry, reset, key remapping, macros and other
-bulk writes are not implemented.
+mode switch. In the normal desktop launcher these routes are enabled; every
+write still needs a per-action browser confirmation, a same-origin request and
+the explicit write header, and the hard model/firmware/screen-version checks
+remain in force. The legacy `serve` entry stays read-only unless started with
+`--allow-experimental-writes`; individual CLI write commands need `-confirm`.
+Light writes and screen-mode changes wait three seconds with no commands, then
+read back. A screen upload sends only the selected preset's validated frame
+blocks after an A9 readiness handshake; it does not retry a failed block. Other
+lighting fields, custom screen editing, firmware flashing, bootloader entry,
+reset, key remapping, macros and other bulk writes are not implemented.
 
 ## Local dashboard
 
-`royalaxe serve` refuses a non-loopback listen address. The HTTP API has no
-authentication because it is designed for the local desktop user only. Do not
-put a reverse proxy, port-forwarding rule, or public tunnel in front of it.
-Use `--addr 127.0.0.1:PORT` (the default).
+The zero-argument `royalaxe`, `royalaxe ui` and `royalaxe serve` launchers all
+refuse a non-loopback listen address. The HTTP API has no authentication
+because it is designed for the local desktop user only. Do not put a reverse
+proxy, port-forwarding rule, or public tunnel in front of it. Use
+`--addr 127.0.0.1:PORT` (the default); when the desktop launcher's default port
+is busy it automatically falls back to another loopback port.
 
 The page makes no third-party network requests and ships no analytics. The
 server sends no CORS headers and treats device strings as untrusted text in
-the Web UI.
+the Web UI. Its quit endpoint requires POST, same-origin and an
+`X-Royalaxe-Quit: confirm` header; it is only available when the launcher owns
+the local server.
 
 ## HID safety
 

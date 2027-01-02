@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -26,46 +27,48 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "1.3.0"
+var version = "1.4.0"
 
 func main() {
-	if len(os.Args) < 2 {
-		usage()
-		os.Exit(2)
-	}
-	args := os.Args[2:]
 	var err error
-	switch os.Args[1] {
-	case "devices":
-		err = runDevices(args)
-	case "probe":
-		err = runProbe(args)
-	case "set-brightness":
-		err = runSetBrightness(args)
-	case "set-speed":
-		err = runSetSpeed(args)
-	case "set-solid":
-		err = runSetSolid(args)
-	case "set-breath":
-		err = runSetBreath(args)
-	case "set-side-solid":
-		err = runSetSideSolid(args)
-	case "set-side-breath":
-		err = runSetSideBreath(args)
-	case "keymap":
-		err = runKeymap(args)
-	case "screen":
-		err = runScreen(args)
-	case "serve":
-		err = runServe(args)
-	case "version", "--version", "-V":
-		fmt.Printf("royalaxe-linux %s\n", version)
-	case "help", "--help", "-h":
-		usage()
-	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", os.Args[1])
-		usage()
-		os.Exit(2)
+	if len(os.Args) < 2 {
+		err = runDesktop(nil)
+	} else {
+		args := os.Args[2:]
+		switch os.Args[1] {
+		case "ui", "desktop":
+			err = runDesktop(args)
+		case "devices":
+			err = runDevices(args)
+		case "probe":
+			err = runProbe(args)
+		case "set-brightness":
+			err = runSetBrightness(args)
+		case "set-speed":
+			err = runSetSpeed(args)
+		case "set-solid":
+			err = runSetSolid(args)
+		case "set-breath":
+			err = runSetBreath(args)
+		case "set-side-solid":
+			err = runSetSideSolid(args)
+		case "set-side-breath":
+			err = runSetSideBreath(args)
+		case "keymap":
+			err = runKeymap(args)
+		case "screen":
+			err = runScreen(args)
+		case "serve":
+			err = runServe(args)
+		case "version", "--version", "-V":
+			fmt.Printf("royalaxe-linux %s\n", version)
+		case "help", "--help", "-h":
+			usage()
+		default:
+			fmt.Fprintf(os.Stderr, "unknown command %q\n\n", os.Args[1])
+			usage()
+			os.Exit(2)
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "royalaxe:", err)
@@ -74,9 +77,16 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `ROYALAXE Linux %s — ROYALAXE keyboard diagnostics and validated writes
+	fmt.Fprintf(os.Stderr, `ROYALAXE Linux %s — 本地桌面控制台
 
-Usage:
+直接使用（不需要子命令）:
+  royalaxe                         启动本地控制台并自动打开浏览器
+                                   （XL98 已验证的灯光与屏幕写入默认可用）
+  royalaxe ui [--read-only] [--no-open] [--addr 127.0.0.1:8787] [--screen-library path]
+                                   同无参数启动；--read-only 只读，--no-open 不打开浏览器
+  royalaxe version | help
+
+高级 CLI（脚本与诊断用；日常控制不需要）:
   royalaxe devices [-json] [--all-hid]      List ROYALAXE configuration interfaces
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
   royalaxe set-brightness -value 0..4 -confirm [-target main|side] [-device id] [-json]
@@ -101,12 +111,11 @@ Usage:
                                                Upload one validated XL98 screen animation
   royalaxe screen animation (-on | -off) -confirm [-device id] [-json]
                                                Switch between stored animation (USER) and clock mode
-  royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
-                                               Start the local dashboard
-  royalaxe version
+  royalaxe serve [--allow-experimental-writes] [-addr host:port] [-no-open] [-json]
+                                               旧式仪表盘入口；默认只读，写入需显式开启
 
-The default read path sends only GETs. Screen writes require -confirm and the
-validated XL98 / firmware 0x0113 / screen 0x0107 device combination.
+无参数/桌面入口默认启用已验证写入，但每次写入仍需界面确认，并只对 XL98 /
+firmware 0x0113 (screen 0x0107) 生效。probe 永远不发送 SET。
 `, version)
 }
 
@@ -663,7 +672,43 @@ func runServe(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	host, port, err := net.SplitHostPort(*addr)
+	return startDashboard(dashboardOptions{
+		addr: *addr, allowWrites: *allowWrites, noOpen: *noOpen,
+		asJSON: *asJSON, screenLibrary: *screenLibrary,
+	})
+}
+
+// runDesktop is the zero-subcommand experience: running the executable (or
+// double-clicking it) opens the full local dashboard and its validated light
+// and screen controls. The older short-lived CLI commands remain available
+// for scripts; the default window is not a command line tool.
+func runDesktop(args []string) error {
+	fs := flag.NewFlagSet("royalaxe", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:8787", "loopback listen address; a busy default port falls back to a free one")
+	noOpen := fs.Bool("no-open", false, "do not open the dashboard in a browser")
+	readOnly := fs.Bool("read-only", false, "open the dashboard without write controls")
+	asJSON := fs.Bool("json", false, "print a JSON startup record")
+	screenLibrary := fs.String("screen-library", "", "path to user-supplied PresetScrWork.scr (default: per-user config path)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	return startDashboard(dashboardOptions{
+		addr: *addr, allowWrites: !*readOnly, noOpen: *noOpen,
+		asJSON: *asJSON, screenLibrary: *screenLibrary, fallbackPort: true,
+	})
+}
+
+type dashboardOptions struct {
+	addr          string
+	allowWrites   bool
+	noOpen        bool
+	asJSON        bool
+	screenLibrary string
+	fallbackPort  bool
+}
+
+func startDashboard(opts dashboardOptions) error {
+	host, port, err := net.SplitHostPort(opts.addr)
 	if err != nil {
 		return fmt.Errorf("invalid -addr: %w", err)
 	}
@@ -673,29 +718,41 @@ func runServe(args []string) error {
 	if _, err := strconv.Atoi(port); err != nil {
 		return fmt.Errorf("invalid port %q", port)
 	}
-	ln, err := net.Listen("tcp", *addr)
+	ln, err := net.Listen("tcp", opts.addr)
+	if err != nil && opts.fallbackPort {
+		ln, err = net.Listen("tcp", net.JoinHostPort(host, "0"))
+	}
 	if err != nil {
-		return fmt.Errorf("listen %s: %w", *addr, err)
+		return fmt.Errorf("listen %s: %w", opts.addr, err)
 	}
 	defer ln.Close()
 	url := "http://" + ln.Addr().String() + "/"
-	if *asJSON {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": !*allowWrites, "writeEnabled": *allowWrites, "screenLibrary": valueOr(*screenLibrary, "per-user default")})
+	if opts.asJSON {
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": !opts.allowWrites, "writeEnabled": opts.allowWrites, "screenLibrary": valueOr(opts.screenLibrary, "per-user default")})
 	} else {
-		if *allowWrites {
-			fmt.Printf("ROYALAXE Linux %s 仪表盘（只读 + 已验证的灯光与屏幕写入）: %s\n", version, url)
+		if opts.allowWrites {
+			fmt.Printf("ROYALAXE Linux %s 控制台（已验证的灯光与屏幕写入已启用）: %s\n", version, url)
 		} else {
-			fmt.Printf("ROYALAXE Linux %s 只读仪表盘: %s\n", version, url)
+			fmt.Printf("ROYALAXE Linux %s 只读控制台: %s\n", version, url)
 		}
-		fmt.Println("按 Ctrl+C 退出。")
+		fmt.Println("在网页顶栏点“退出客户端”或按 Ctrl+C 可关闭本地服务。")
 	}
-	server := &http.Server{
-		Handler:           web.NewWithOptions(version, web.Options{AllowWrites: *allowWrites, ScreenLibrary: *screenLibrary}),
-		ReadHeaderTimeout: 5 * time.Second,
+	var server *http.Server
+	var shutdownOnce sync.Once
+	requestQuit := func() {
+		shutdownOnce.Do(func() {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				_ = server.Shutdown(ctx)
+			}()
+		})
 	}
+	handler := web.NewWithOptions(version, web.Options{AllowWrites: opts.allowWrites, ScreenLibrary: opts.screenLibrary, Quit: requestQuit})
+	server = &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
 	errCh := make(chan error, 1)
 	go func() { errCh <- server.Serve(ln) }()
-	if !*noOpen {
+	if !opts.noOpen {
 		if err := openBrowser(url); err != nil {
 			fmt.Fprintln(os.Stderr, "royalaxe: 无法自动打开浏览器:", err)
 			fmt.Printf("请手动打开 %s\n", url)
@@ -703,6 +760,7 @@ func runServe(args []string) error {
 	}
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
 	select {
 	case <-sigCh:
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

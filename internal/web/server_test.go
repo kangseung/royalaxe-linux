@@ -82,8 +82,8 @@ func TestSnapshotRejectsEmptyNode(t *testing.T) {
 
 func TestEmbeddedDashboardAssets(t *testing.T) {
 	for path, want := range map[string]string{
-		"/":                 "ROYALAXE Linux",
-		"/assets/app.js":    "requestSeq",
+		"/":                 "id=\"quit-client\"",
+		"/assets/app.js":    "quitDesktopClient",
 		"/assets/style.css": "--accent",
 	} {
 		rr := httptest.NewRecorder()

@@ -108,8 +108,10 @@ A9 请求与每个 0x29 块，都和 `internal/screen` 生成的字节逐字节�
 - 真机 XL98 / 固件 0x0113 / screen 0x0107：Linux 构建（Windows HID 后端）上传 BK
   成功，`readyPolls=4`、`blocks=100`、`frames=4`、`bytes=5460`；随后回读仍为 USER；
   发送 USER→时钟→USER 切换，回读 mode 66→64→66；
-- 仅当 `serve --allow-experimental-writes`（网页）或命令带 `-confirm`（CLI）时
-  才发送屏幕写入。
+- v1.4.0 无参数/双击 `royalaxe` 打开的桌面控制台默认允许已验证的屏幕控制，
+  但每次“应用”或模式切换仍需界面确认；`royalaxe ui --read-only` 或旧式
+  `serve`（未加 `--allow-experimental-writes`）不会发送屏幕写入，CLI 写命令
+  需要 `-confirm`。
 
 未实现：
 
@@ -123,16 +125,19 @@ A9 请求与每个 0x29 块，都和 `internal/screen` 生成的字节逐字节�
 
 ## 安装与使用
 
+日常不用命令行：双击 `royalaxe`，在浏览器控制台的“屏幕素材库”点
+“导入 PresetScrWork.scr…”选择自己的官方 HUB 文件，然后点预设上的“应用”。
+下面的 CLI 仅用于脚本或诊断：
+
 ```bash
 royalaxe screen import -from /path/to/Dev/kb/XL98/PresetScrWork.scr
 royalaxe screen library
 royalaxe screen apply -name BK -confirm
 royalaxe screen animation -off -confirm
 royalaxe screen animation -on -confirm
-royalaxe serve --no-open --allow-experimental-writes
 ```
 
 默认素材库路径：Linux `$XDG_CONFIG_HOME/royalaxe/screen/PresetScrWork.scr`
 （未设 XDG 时 `~/.config/...`）；Windows `%APPDATA%\royalaxe\screen\...`。
-网页的“导入 PresetScrWork.scr…”只写同一个路径。`-screen-library` 或
-`serve -screen-library` 可以覆盖；HTTP API 从不接受浏览器提供的路径。
+网页的“导入 PresetScrWork.scr…”只写同一个路径。`royalaxe ui --screen-library`
+之类参数可以覆盖；HTTP API 从不接受浏览器提供的路径。
