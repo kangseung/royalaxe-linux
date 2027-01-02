@@ -116,8 +116,8 @@ func SideBrightnessFrame(light *probe.LightState, brightness int) ([protocol.Rep
 
 func brightnessFrame(command byte, light *probe.LightState, brightness int, invertSpeed bool) ([protocol.ReportSize]byte, error) {
 	var frame [protocol.ReportSize]byte
-	if light == nil || brightness < 1 || brightness > 4 {
-		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	if light == nil || brightness < 0 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	if light.Speed < 0 || light.Speed > 4 {
 		return frame, fmt.Errorf("speed %d is outside 0..4", light.Speed)
@@ -180,8 +180,8 @@ func normalizedRGB(color string) (string, error) {
 // brightness, and a zero raw speed field (the mode does not use speed).
 func MainAlwaysOnFrame(color string, brightness int) ([protocol.ReportSize]byte, error) {
 	var frame [protocol.ReportSize]byte
-	if brightness < 1 || brightness > 4 {
-		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	if brightness < 0 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	rgb, err := parseRGB(color)
 	if err != nil {
@@ -204,8 +204,8 @@ func MainStateFrame(light *probe.LightState) ([protocol.ReportSize]byte, error) 
 // variant: current brightness, selected speed and RGB, option 7.
 func MainBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]byte, error) {
 	var frame [protocol.ReportSize]byte
-	if brightness < 1 || brightness > 4 {
-		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	if brightness < 0 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	if speed < 0 || speed > 4 {
 		return frame, fmt.Errorf("speed must be between 0 and 4")
@@ -224,8 +224,8 @@ func MainBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]
 // SET_SLEDPARAM, mode 1, raw speed 0, chosen brightness, option 7 and RGB.
 func SideAlwaysOnFrame(color string, brightness int) ([protocol.ReportSize]byte, error) {
 	var frame [protocol.ReportSize]byte
-	if brightness < 1 || brightness > 4 {
-		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	if brightness < 0 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	rgb, err := parseRGB(color)
 	if err != nil {
@@ -247,8 +247,8 @@ func SideStateFrame(light *probe.LightState) ([protocol.ReportSize]byte, error) 
 // SET_SLEDPARAM, mode 2, raw speed, chosen brightness, option 7 and RGB.
 func SideBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]byte, error) {
 	var frame [protocol.ReportSize]byte
-	if brightness < 1 || brightness > 4 {
-		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	if brightness < 0 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	if speed < 0 || speed > 4 {
 		return frame, fmt.Errorf("speed must be between 0 and 4")

@@ -30,7 +30,7 @@
 | `GET_BATTERY 0x83` | `83 00 01 00 00 00 00 7c` | 电量字节 0，状态字节 1；状态语义尚未确认 |
 | `GET_REPORT 0x84` | `84 00 02 00 00 00 00 7b` | 500 Hz |
 | `GET_KBOPTION 0x86` | `86 00 00 00 00 00 00 79` | 全部开关字节为 0 |
-| `GET_LEDPARAM 0x87` | `87 06 02 04 08 b4 b4 b4` | 模式 6“雨滴”，speed 2，亮度 4，option 8，RGB #B4B4B4 |
+| `GET_LEDPARAM 0x87` | `87 06 02 04 08 b4 b4 b4` | 模式 6“繁星点点”，speed 2，亮度 4，option 8，RGB #B4B4B4 |
 | `GET_SLEDPARAM 0x88` | `88 01 00 04 08 fa ff fa` | 模式 1“常亮”，raw speed 0，亮度 4，option 8，RGB #FAFFFA |
 
 Byte 7 是驱动/客户端添加的 BIT7 校验和，尾部的零是未使用字节。上表声称的语义只适用于
@@ -53,7 +53,7 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 
 1. 写入前快照：主灯原始应答 `87 06 02 04 08 b4 b4 b4 ...`，亮度 4；
 2. 发送 `07 06 02 03 08 b4 b4 b4 c9` + 零填充（64 字节），这是官方
-   `HnG2.setLightSetting` 对当前“雨滴”模式只改亮度的布局，使用 **BIT8** 校验和
+   `HnG2.setLightSetting` 对当前“繁星点点”模式只改亮度的布局，使用 **BIT8** 校验和
    （校验字节在 byte 8，与 GET 的 byte 7 不同）；
 3. **3 秒内不发送任何命令**；之后用 250 ms 的稀疏间隔查询 `GET_REV`，收到正确回声；
 4. `GET_LEDPARAM` 回读 `87 06 02 03 08 b4 b4 b4 ...`，亮度 3，其他字段不变；
@@ -89,7 +89,7 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 
 ### 第三次受控写入：主灯速度 2→3→2
 
-仍在 XL98 / 固件 0x0113、当前“雨滴”模式下，仅把主灯速度从 2 改为 3 再恢复：
+仍在 XL98 / 固件 0x0113、当前“繁星点点”模式下，仅把主灯速度从 2 改为 3 再恢复：
 
 - 写入前 `GET_LEDPARAM`：`87 06 02 04 08 b4 b4 b4 ...`，byte 2 是 `4 - 2 = 02`；
 - 发送 `07 06 01 04 08 b4 b4 b4 c9` + 零填充（BIT8 校验），静默 3 秒后稀疏确认；
@@ -107,13 +107,13 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 
 在同一 XL98 / 固件 0x0113 上，用官方 `LightAlwaysOn` 布局做了模式与颜色实验：
 
-- 写入前主灯：mode 6（雨滴）、speed 2、brightness 4、option 8、RGB `#B4B4B4`；
+- 写入前主灯：mode 6（繁星点点）、speed 2、brightness 4、option 8、RGB `#B4B4B4`；
 - 发送 `07 01 00 04 07 00 00 ff ed` + 零填充（mode 1、raw speed 0、亮度 4、
   option 7、RGB `#0000FF`），静默 3 秒后稀疏 `GET_REV` 确认可达；
 - 回读 `87 01 02 04 07 00 00 ff ...`：mode 1（常亮）、option 7、RGB `#0000FF`、
   亮度 4，`errors=[]`。固件在本次读取中保留了 speed 原始字节 2；AlwaysOn 不使用
   speed，因此不把它当成本次写入必须改动的字段；
-- 发送原始“雨滴”完整状态帧 `07 06 02 04 08 b4 b4 b4 c8 ...`，静默并回读；除采集
+- 发送原始“繁星点点”完整状态帧 `07 06 02 04 08 b4 b4 b4 c8 ...`，静默并回读；除采集
   时间与路径外，整份状态与写入前一致。随后正式 CLI 和 opt-in Web API 的
   `/api/light/solid` 也各完成一次常亮写入并恢复。
 
@@ -125,17 +125,17 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 
 同一 XL98 / 固件 0x0113 上又验证了官方 `LightBreath` 非 dazzle 分支：
 
-- 写入前是 mode 6（雨滴）、speed 2、亮度 4、option 8、RGB `#B4B4B4`；
+- 写入前是 mode 6（繁星点点）、speed 2、亮度 4、option 8、RGB `#B4B4B4`；
 - 发送 `07 02 02 04 07 00 00 ff ea`（mode 2、raw speed `4-2=2`、亮度 4、option 7、
   RGB `#0000FF`），静默 3 秒、稀疏确认后回读为 mode 2、speed 2、option 7、
   `#0000FF`、亮度 4；
-- 然后发送原始“雨滴”帧恢复 mode 6 / speed 2 / option 8 / `#B4B4B4`，并与写入前状态
+- 然后发送原始“繁星点点”帧恢复 mode 6 / speed 2 / option 8 / `#B4B4B4`，并与写入前状态
   比较相等。
-- **跨模式 speed 固件行为**：后续在一次呼吸 speed 3 会话并恢复雨滴后，另一条仍写入
+- **跨模式 speed 固件行为**：后续在一次呼吸 speed 3 会话并恢复繁星点点后，另一条仍写入
   raw speed 2 的 Breath transition 回读出了 speed 3。也就是说，固件在切换进入
   Breath 时可能沿用上次呼吸会话的速度。因此实现了保守边界：跨模式时只验证
   mode/option/RGB/亮度，不接受显式 speed；进入呼吸模式后，`set-speed` 在该模式内
-  从 3 改为 2 已成功（再恢复雨滴）。
+  从 3 改为 2 已成功（再恢复繁星点点）。
 
 脱敏证据见 [docs/evidence/xl98-breath-write-2027-01-02.json](evidence/xl98-breath-write-2027-01-02.json)。
 未验证其他模式、dazzle 变体或整个模式/颜色矩阵。
@@ -186,6 +186,21 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 正式 CLI 的 `set-speed -target side` 与 opt-in Web API 的
 `/api/light/speed {target:"side"}` 都验证过。脱敏证据见
 [docs/evidence/xl98-side-speed-write-2027-01-02.json](evidence/xl98-side-speed-write-2027-01-02.json)。
+
+### 第九次受控写入：Windows“关闭”亮度档（0）
+
+Windows HUB 的亮度滑块把 0 标为“关闭”。按同一帧布局把 byte 3 设为 0：
+
+- 主灯：从 mode 6 / speed 2 / 亮度 4 / option 8 / `#B4B4B4` 发送
+  `07 06 02 00 08 b4 b4 b4 cc` + 零填充，回读亮度 0；再发原亮度 4 帧恢复，
+  `errors=[]`，状态与写入前一致；
+- 侧灯：从 mode 1 / speed 0 / 亮度 4 / option 8 / `#FAFFFA` 发送
+  `08 01 00 00 08 fa ff fa fb` + 零填充，回读亮度 0；随后恢复亮度 4，状态一致。
+
+脱敏证据见
+[docs/evidence/xl98-brightness-zero-write-2027-01-02.json](evidence/xl98-brightness-zero-write-2027-01-02.json)。
+与 Windows HUB 的全部对照结论见
+[docs/WINDOWS_PARITY_REVIEW.md](WINDOWS_PARITY_REVIEW.md)。
 
 ### 只读键位表：8 页 512 字节
 

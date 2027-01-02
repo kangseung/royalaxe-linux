@@ -49,8 +49,8 @@ func (h *Handler) setSideBreath(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid node")
 		return
 	}
-	if req.Brightness != nil && (*req.Brightness < 1 || *req.Brightness > 4) {
-		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+	if req.Brightness != nil && (*req.Brightness < 0 || *req.Brightness > 4) {
+		writeError(w, http.StatusBadRequest, "brightness must be between 0 and 4")
 		return
 	}
 	views, err := listDeviceViews()

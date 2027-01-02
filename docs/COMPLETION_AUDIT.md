@@ -1,4 +1,4 @@
-# v1.0.0 交付审计
+# v1.1.0 交付审计（含 Windows HUB 对照修正）
 
 审计日期：2027-01-02。项目：<https://github.com/kangseung/royalaxe-linux>。
 
@@ -31,9 +31,10 @@ Linux 替代方案。已经交付一个**范围明确、只用公开协议事实
 | 8 个 GET、型号/配置档/电池/回报率/选项/灯光解码 | HARDWARE_VALIDATION；5 次连续结果一致 |
 | `GET_KEYMATRIX 0x89` 8 页 512 字节 | `docs/evidence/xl98-keymap-2027-01-02.json`，与官方默认矩阵一致 |
 | 主灯、侧灯亮度 4→3→4 | 两份 brightness 证据 JSON；静默 3 秒后回读并恢复 |
+| 主灯、侧灯亮度 0（Windows HUB“关闭”档）→恢复 4 | `xl98-brightness-zero-write-2027-01-02.json` |
 | 主灯速度 2→3→2；侧灯速度常亮 0→3→0、呼吸 2→3 | 两份 speed 证据 JSON |
-| 主灯 AlwaysOn `#0000FF`、option 7，并恢复雨滴 | `xl98-always-on-write-2027-01-02.json` |
-| 主灯 Breath `#0000FF`，并恢复雨滴 | `xl98-breath-write-2027-01-02.json` |
+| 主灯 AlwaysOn `#0000FF`、option 7，并恢复繁星点点 | `xl98-always-on-write-2027-01-02.json` |
+| 主灯 Breath `#0000FF`，并恢复繁星点点 | `xl98-breath-write-2027-01-02.json` |
 | 侧灯 AlwaysOn `#0000FF`，并恢复 `#FAFFFA` | `xl98-side-always-on-write-2027-01-02.json` |
 | 侧灯 Breath `#0000FF`（固定速度 2），并恢复常亮 | `xl98-side-breath-write-2027-01-02.json` |
 
@@ -41,6 +42,10 @@ Linux 替代方案。已经交付一个**范围明确、只用公开协议事实
 完全静默 3 秒，再做稀疏 `GET_REV` 确认和回读；失败不自动重试。写入默认关闭，
 需要 CLI `-confirm`，Web 需要 `--allow-experimental-writes`、同源和确认请求头。
 每次实验后，真机都恢复到写入前的状态。
+
+2027-01-02 的 [WINDOWS_PARITY_REVIEW.md](WINDOWS_PARITY_REVIEW.md) 记录了与官方
+Windows HUB v1.0.5 灯光页的对照：XL98 模式中文名、亮度 0–4 的五档、速度
+“快→慢”方向，以及 option 7/8 的“单色/全彩”呈现已按 Windows 对齐。
 
 ## 明确未验证 / 未实现
 

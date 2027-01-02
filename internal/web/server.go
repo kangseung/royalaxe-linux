@@ -300,15 +300,15 @@ func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil || req.Brightness == nil {
-		writeError(w, http.StatusBadRequest, "body must be {\"node\":\"...\",\"brightness\":1..4}")
+		writeError(w, http.StatusBadRequest, "body must be {\"node\":\"...\",\"brightness\":0..4}")
 		return
 	}
 	if req.Node == "" || len(req.Node) > 2048 || strings.ContainsRune(req.Node, 0) {
 		writeError(w, http.StatusBadRequest, "invalid node")
 		return
 	}
-	if *req.Brightness < 1 || *req.Brightness > 4 {
-		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+	if *req.Brightness < 0 || *req.Brightness > 4 {
+		writeError(w, http.StatusBadRequest, "brightness must be between 0 and 4")
 		return
 	}
 	if req.Target == "" {
@@ -514,8 +514,8 @@ func (h *Handler) setSolid(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid node")
 		return
 	}
-	if req.Brightness != nil && (*req.Brightness < 1 || *req.Brightness > 4) {
-		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+	if req.Brightness != nil && (*req.Brightness < 0 || *req.Brightness > 4) {
+		writeError(w, http.StatusBadRequest, "brightness must be between 0 and 4")
 		return
 	}
 	views, err := listDeviceViews()
@@ -605,8 +605,8 @@ func (h *Handler) setBreath(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid node")
 		return
 	}
-	if req.Brightness != nil && (*req.Brightness < 1 || *req.Brightness > 4) {
-		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+	if req.Brightness != nil && (*req.Brightness < 0 || *req.Brightness > 4) {
+		writeError(w, http.StatusBadRequest, "brightness must be between 0 and 4")
 		return
 	}
 	if req.Speed != nil && (*req.Speed < 0 || *req.Speed > 4) {
@@ -713,8 +713,8 @@ func (h *Handler) setSideSolid(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid node")
 		return
 	}
-	if req.Brightness != nil && (*req.Brightness < 1 || *req.Brightness > 4) {
-		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+	if req.Brightness != nil && (*req.Brightness < 0 || *req.Brightness > 4) {
+		writeError(w, http.StatusBadRequest, "brightness must be between 0 and 4")
 		return
 	}
 	views, err := listDeviceViews()

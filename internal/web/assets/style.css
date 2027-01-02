@@ -207,7 +207,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .swatch { width: 38px; height: 38px; border: 2px solid #ffffff30; border-radius: 12px; background: var(--swatch, #272722); box-shadow: 0 0 30px var(--glow, #0000); }
 .light-name { display: block; font-size: 18px; font-weight: 600; }
 .light-kind { color: var(--muted); font-family: "JetBrains Mono", Consolas, monospace; font-size: 10px; letter-spacing: 0.1em; }
-.light-metrics { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 25px; }
+.light-metrics { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 25px; }
 .metric { padding-right: 9px; border-right: 1px solid #ffffff0c; }
 .metric:last-child { border: 0; }
 .metric span { display: block; color: var(--faint); font-size: 10px; }
@@ -217,6 +217,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .brightness-control small { display: block; margin-bottom: 2px; color: #b59b6b; font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; letter-spacing: 0.08em; }
 .brightness-buttons { display: flex; gap: 6px; }
 .brightness-button { width: 29px; height: 29px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--muted); background: #ffffff05; cursor: pointer; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; }
+.brightness-button.brightness-step { width: 37px; font-size: 10px; }
+.speed-axis { display: flex; align-items: center; gap: 5px; }
+.speed-end { color: var(--faint); font-size: 10px; }
 .brightness-button:hover { border-color: #f2b84b88; color: var(--text); }
 .brightness-button.active { border-color: var(--accent); color: #1b1508; background: var(--accent); font-weight: 700; }
 .brightness-button:disabled { opacity: 0.45; cursor: wait; }

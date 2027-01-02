@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.0.0：经 XL98 真机验证的范围受限 Linux 客户端**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.1.0：经 XL98 真机验证的范围受限 Linux 客户端**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -10,6 +10,8 @@
 > [CLEAN_ROOM_NOTES.md](docs/CLEAN_ROOM_NOTES.md) 和 [NOTICE.md](NOTICE.md)。
 
 交付范围、证据和限制见 [docs/COMPLETION_AUDIT.md](docs/COMPLETION_AUDIT.md)。
+Windows HUB 的字段名、亮度/速度方向和模式名称对照见
+[docs/WINDOWS_PARITY_REVIEW.md](docs/WINDOWS_PARITY_REVIEW.md)。
 
 ![ROYALAXE Linux 仪表盘界面示意（模拟数据，非真机读数）](docs/preview.png)
 
@@ -25,8 +27,8 @@
 | 只读：键位表（8 页、512 字节、128 个 4 字节槽位） | 已实现；XL98 USB / 0x0113 真机读取，和出厂默认矩阵一致 |
 | 主灯、侧灯亮度写入（仅 XL98 / 固件 0x0113） | **两灯均实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
 | 主灯、侧灯速度写入（仅 XL98 / 固件 0x0113） | **主灯 2→3→2；侧灯常亮 0→3→0 与呼吸 2→3**；默认关闭 |
-| 主灯常亮模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到常亮蓝色并恢复雨滴状态**；默认关闭，需显式开启实验写入 |
-| 主灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复雨滴状态**；速度需在呼吸模式内用 set-speed 单独设置 |
+| 主灯常亮模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到常亮蓝色并恢复繁星点点状态**；默认关闭，需显式开启实验写入 |
+| 主灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复繁星点点状态**；速度需在呼吸模式内用 set-speed 单独设置 |
 | 侧灯常亮颜色（仅 XL98 / 固件 0x0113） | **已实机切到 `#0000FF` 并恢复原 `#FAFFFA`**；默认关闭 |
 | 侧灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复常亮**；仅开放已验证的固定 speed 2 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
@@ -88,11 +90,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=1.0.0
-make linux-arm64 VERSION=1.0.0
+make linux-amd64 VERSION=1.1.0
+make linux-arm64 VERSION=1.1.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.0.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.1.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
@@ -152,7 +154,15 @@ byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回�
 正式 CLI 和 opt-in Web API 也都完成了两种灯的同一循环，没有卡死、掉线或需要断电。
 细节和边界见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
 
-主灯速度也在同一组合上完成 2→3→2：当前“雨滴”模式的帧 byte 2 从 `04 - 2 = 02`
+对照官方 Windows HUB v1.0.5 后，亮度范围已与 Windows 的滑块一致：**0–4**，
+0 是“关闭”，1–4 是 25%/50%/75%/100%。已实机验证主灯和侧灯亮度 0 的回读
+并恢复 4。Windows 的速度滑块标“快”在左、“慢”在右；实机点击“快”后 raw
+speed byte 为 0（解码 speed 4），所以速度控件也按 4→0 的“快→慢”顺序显示。
+XL98 的模式名已改用 Windows HUB 的中文名（例如 mode 6 = 繁星点点）。
+完整对照、证据和仍未一致的部分见
+[docs/WINDOWS_PARITY_REVIEW.md](docs/WINDOWS_PARITY_REVIEW.md)。
+
+主灯速度也在同一组合上完成 2→3→2：当前“繁星点点”模式的帧 byte 2 从 `04 - 2 = 02`
 变为 `04 - 3 = 01`，静默 3 秒后回读速度 3，再恢复 2；亮度、颜色和侧灯没有变化。
 这验证的是主灯速度字节，不是新的灯效模式。
 
@@ -162,11 +172,11 @@ byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回�
 
 继续测试了官方 `LightAlwaysOn`：发送 mode `1`、option `7`、RGB `#0000FF`、当前亮度 4
 的帧 `07 01 00 04 07 00 00 ff ed ...`，静默 3 秒后回读为模式 1 / option 7 / `#0000FF`，
-再发送原始“雨滴”状态帧恢复 mode 6、option 8、`#B4B4B4`，整份状态与写入前相等。
+再发送原始“繁星点点”状态帧恢复 mode 6、option 8、`#B4B4B4`，整份状态与写入前相等。
 在 AlwaysOn 下固件把 speed 留为 2（该模式不使用 speed）；这属于固件行为，不是未验证字段的断言。
 
 也验证了官方 `LightBreath` 的明确分支：mode 2、option 7、RGB `#0000FF`、亮度 4、
-速度 2（帧 `07 02 02 04 07 00 00 ff ea ...`），回读后恢复原“雨滴”状态。
+速度 2（帧 `07 02 02 04 07 00 00 ff ea ...`），回读后恢复原“繁星点点”状态。
 **模式切换时固件对 speed 的处理不稳定**：后续复现时，同一 transition 请求的 speed 2
 可能回读成之前呼吸会话保留的 3。因此切模式只承诺 mode/option/颜色/亮度；进入呼吸后
 再用 `set-speed` 单独设置精确速度（实机确认呼吸模式内 3→2 成功）。
@@ -186,6 +196,8 @@ option 7、RGB `#0000FF`），静默回读确认后发送原状态帧
 # 单次写入：主灯亮度；加 -target side 则是侧灯
 ./royalaxe set-brightness -value 3 -confirm
 ./royalaxe set-brightness -target side -value 3 -confirm
+# 亮度 0 是 Windows HUB 的“关闭”档（可回读并恢复）
+./royalaxe set-brightness -value 0 -confirm
 # 主灯速度：0 到 4
 ./royalaxe set-speed -value 3 -confirm
 # 侧灯速度：0 到 4

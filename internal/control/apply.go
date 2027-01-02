@@ -40,8 +40,8 @@ func SetMainBrightness(t protocol.Transport, before *probe.Snapshot, brightness 
 	if !MainBrightnessSupported(*before) {
 		return probe.Snapshot{}, fmt.Errorf("write is not validated for this model/firmware")
 	}
-	if brightness < 1 || brightness > 4 {
-		return probe.Snapshot{}, fmt.Errorf("brightness must be between 1 and 4")
+	if brightness < 0 || brightness > 4 {
+		return probe.Snapshot{}, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	if before.MainLight.Brightness == brightness {
 		after := *before
@@ -83,8 +83,8 @@ func SetSideBrightness(t protocol.Transport, before *probe.Snapshot, brightness 
 	if !SideBrightnessSupported(*before) {
 		return probe.Snapshot{}, fmt.Errorf("side-light write is not validated for this model/firmware")
 	}
-	if brightness < 1 || brightness > 4 {
-		return probe.Snapshot{}, fmt.Errorf("brightness must be between 1 and 4")
+	if brightness < 0 || brightness > 4 {
+		return probe.Snapshot{}, fmt.Errorf("brightness must be between 0 and 4")
 	}
 	if before.SideLight.Brightness == brightness {
 		after := *before

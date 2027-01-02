@@ -135,7 +135,7 @@
     $("keymap-details").hidden = true;
     try {
       const report = await requestJSON("/api/keymap?node=" + encodeURIComponent(state.snapshot.path));
-      let summary = `配置档 ${report.profile} · 128 个槽位`;
+      let summary = `配置 ${report.profile + 1} · 128 个槽位`;
       if (report.defaultAvailable) {
         summary += report.matchesXL98Default
           ? " · 与 XL98 固件 0x0113 的出厂默认矩阵一致。"
@@ -176,7 +176,8 @@
     } else {
       cards.push(stat("电量", "▰", "—", "未能读取"));
     }
-    cards.push(stat("当前配置档", "◈", snapshot.profile !== undefined ? escapeHTML(snapshot.profile) : "—", "GET_PROFILE 0x85"));
+    cards.push(stat("配置", "◈", snapshot.profile !== undefined ? escapeHTML(snapshot.profile + 1) : "—",
+      snapshot.profile !== undefined ? `Windows UI 配置 ${snapshot.profile + 1} · 原始值 ${snapshot.profile} · GET_PROFILE 0x85` : "GET_PROFILE 0x85"));
     cards.push(stat("回报率", "ϟ", snapshot.reportRateHz ? escapeHTML(snapshot.reportRateHz) + '<span class="stat-unit">Hz</span>' : "—", "GET_REPORT 0x84"));
     $("stat-grid").innerHTML = cards.join("");
 
@@ -201,19 +202,21 @@
     const allowSpeedWrite = writeCapabilities.includes(`${capabilityPrefix}.speed`);
     const allowSolidWrite = writeCapabilities.includes(`${capabilityPrefix}.alwaysOn`);
     const allowBreathWrite = writeCapabilities.includes(`${capabilityPrefix}.breath`);
-    const brightnessButtons = [1, 2, 3, 4].map((value) => {
+    const brightnessSteps = [[0, "关闭"], [1, "25%"], [2, "50%"], [3, "75%"], [4, "100%"]];
+    const brightnessButtons = brightnessSteps.map(([value, label]) => {
       const active = value === light.brightness;
-      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-target="${target}" data-brightness="${value}" aria-pressed="${active}" aria-label="${targetName}亮度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
+      return `<button type="button" class="brightness-button brightness-step${active ? " active" : ""}" data-target="${target}" data-brightness="${value}" aria-pressed="${active}" aria-label="${targetName}亮度 ${label}"${state.writeBusy ? " disabled" : ""}>${label}</button>`;
     }).join("");
     const editor = allowBrightnessWrite
       ? `<div class="brightness-control"><span><small>已验证写入</small>${targetName}亮度</span><span class="brightness-buttons" role="group" aria-label="${targetName}亮度">${brightnessButtons}</span></div>`
       : "";
-    const speedButtons = [0, 1, 2, 3, 4].map((value) => {
+    const speedButtons = [4, 3, 2, 1, 0].map((value) => {
       const active = value === light.speed;
-      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-target="${target}" data-speed="${value}" aria-pressed="${active}" aria-label="${targetName}速度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
+      const speedLabel = value === 4 ? "（快）" : value === 0 ? "（慢）" : "";
+      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-target="${target}" data-speed="${value}" aria-pressed="${active}" aria-label="${targetName}速度 ${value}${speedLabel}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
     }).join("");
     const speedEditor = allowSpeedWrite
-      ? `<div class="brightness-control"><span><small>已验证写入</small>${targetName}速度</span><span class="brightness-buttons" role="group" aria-label="${targetName}速度">${speedButtons}</span></div>`
+      ? `<div class="brightness-control"><span><small>已验证写入</small>${targetName}速度</span><span class="speed-axis"><span class="speed-end">快</span><span class="brightness-buttons" role="group" aria-label="${targetName}速度，左快右慢">${speedButtons}</span><span class="speed-end">慢</span></span></div>`
       : "";
     const presetButtons = [
       allowSolidWrite ? `<button id="set-${target}-solid" type="button" class="ghost-button">设为常亮</button>` : "",
@@ -228,12 +231,25 @@
         <div><span class="light-name">${escapeHTML(light.modeName)}</span><span class="light-kind">${escapeHTML(kind)} · ${escapeHTML(light.rgb || "")}</span></div>
       </div>
       <div class="light-metrics">
-        <div class="metric"><span>原始模式</span><strong>${escapeHTML(light.mode)}</strong></div>
+        <div class="metric"><span>模式编号</span><strong>${escapeHTML(light.mode)}</strong></div>
         <div class="metric"><span>速度</span><strong>${escapeHTML(light.speed)} / 4</strong></div>
-        <div class="metric"><span>亮度</span><strong>${escapeHTML(light.brightness)} / 4</strong></div>
+        <div class="metric"><span>亮度</span><strong>${escapeHTML(brightnessLabel(light.brightness))}</strong></div>
+        <div class="metric"><span>颜色模式</span><strong>${escapeHTML(colorModeLabel(light.option))}</strong></div>
       </div>
       ${editor}${speedEditor}${presetEditor}
     </article>`;
+  }
+
+  function brightnessLabel(value) {
+    if (value === 0) return "关闭";
+    return `${value * 25}%`;
+  }
+
+  function colorModeLabel(option) {
+    const low = option & 0x0f;
+    if (low === 7) return "单色";
+    if (low === 8) return "全彩";
+    return `选项 ${option}`;
   }
 
   function renderSnapshot(snapshot) {

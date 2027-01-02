@@ -128,7 +128,7 @@ func TestReadSnapshotRealXL98Capture(t *testing.T) {
 		t.Fatalf("keyboard options: %#v", s.Options)
 	}
 	if s.MainLight == nil || *s.MainLight != (LightState{
-		Mode: 6, ModeName: "雨滴", Speed: 2, Brightness: 4, Option: 8, RGB: "#B4B4B4",
+		Mode: 6, ModeName: "繁星点点", Speed: 2, Brightness: 4, Option: 8, RGB: "#B4B4B4",
 	}) {
 		t.Fatalf("main light: %#v", s.MainLight)
 	}
@@ -139,6 +139,23 @@ func TestReadSnapshotRealXL98Capture(t *testing.T) {
 	}
 	if len(s.Errors) != 0 || !s.ReadOnly {
 		t.Fatalf("errors/read-only: %#v", s)
+	}
+}
+
+func TestWindowsXL98ModeNames(t *testing.T) {
+	for mode, want := range map[int]string{
+		3: "光谱循环", 6: "繁星点点", 10: "正弦波", 15: "峰回路转",
+		18: "流星", 22: "音乐律动",
+	} {
+		if got := lightModeNameForModel(932, mode); got != want {
+			t.Errorf("XL98 mode %d = %q, want %q", mode, got, want)
+		}
+	}
+	if got := lightModeNameForModel(932, 13); got != "模式 13" {
+		t.Errorf("unknown XL98 mode = %q", got)
+	}
+	if got := lightModeNameForModel(1784, 4); got != "波浪" {
+		t.Errorf("generic fallback changed: %q", got)
 	}
 }
 

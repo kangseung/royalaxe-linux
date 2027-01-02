@@ -9,7 +9,7 @@
   "command": "SET_LEDPARAM 0x07",
   "before": {
     "mode": 6,
-    "modeName": "雨滴",
+    "modeName": "繁星点点",
     "speed": 2,
     "brightness": 4,
     "option": 8,
@@ -17,7 +17,7 @@
   },
   "afterWrite": {
     "mode": 6,
-    "modeName": "雨滴",
+    "modeName": "繁星点点",
     "speed": 3,
     "brightness": 4,
     "option": 8,
@@ -25,7 +25,7 @@
   },
   "afterRestore": {
     "mode": 6,
-    "modeName": "雨滴",
+    "modeName": "繁星点点",
     "speed": 2,
     "brightness": 4,
     "option": 8,

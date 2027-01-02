@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -77,17 +77,17 @@ func usage() {
 Usage:
   royalaxe devices [-json] [--all-hid]      List ROYALAXE configuration interfaces
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
-  royalaxe set-brightness -value 1..4 -confirm [-target main|side] [-device id] [-json]
+  royalaxe set-brightness -value 0..4 -confirm [-target main|side] [-device id] [-json]
                                                One validated light-brightness write
   royalaxe set-speed -value 0..4 -confirm [-target main|side] [-device id] [-json]
                                                One validated light speed write
-  royalaxe set-solid -color RRGGBB -confirm [-brightness 1..4] [-json]
+  royalaxe set-solid -color RRGGBB -confirm [-brightness 0..4] [-json]
                                                Validated main-light AlwaysOn color write
-  royalaxe set-breath -color RRGGBB -confirm [-brightness 1..4] [-speed 0..4] [-json]
+  royalaxe set-breath -color RRGGBB -confirm [-brightness 0..4] [-speed 0..4] [-json]
                                                Validated main-light Breath color write
-  royalaxe set-side-solid -color RRGGBB -confirm [-brightness 1..4] [-json]
+  royalaxe set-side-solid -color RRGGBB -confirm [-brightness 0..4] [-json]
                                                Validated side-light AlwaysOn color write
-  royalaxe set-side-breath -color RRGGBB -confirm [-brightness 1..4] [-json]
+  royalaxe set-side-breath -color RRGGBB -confirm [-brightness 0..4] [-json]
                                                Validated side-light Breath (speed 2) color write
   royalaxe keymap [-device id] [-json]       Read the 512-byte XL98 keymap
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
@@ -303,7 +303,7 @@ func runKeymap(args []string) error {
 
 func runSetBrightness(args []string) error {
 	fs := flag.NewFlagSet("set-brightness", flag.ContinueOnError)
-	value := fs.Int("value", -1, "main/side-light brightness, 1 through 4")
+	value := fs.Int("value", -1, "main/side-light brightness, 0 through 4 (0 is Windows 关闭)")
 	target := fs.String("target", "main", "light to adjust: main or side")
 	confirm := fs.Bool("confirm", false, "confirm this single brightness write")
 	device := fs.String("device", "", "hidraw node name or full device path")
@@ -317,8 +317,8 @@ func runSetBrightness(args []string) error {
 	if *target != "main" && *target != "side" {
 		return errors.New("-target must be main or side")
 	}
-	if *value < 1 || *value > 4 {
-		return errors.New("-value must be between 1 and 4")
+	if *value < 0 || *value > 4 {
+		return errors.New("-value must be between 0 and 4")
 	}
 	items, err := candidateDevices()
 	if err != nil {
@@ -389,7 +389,7 @@ func printSnapshot(s probe.Snapshot) {
 		fmt.Printf("电量: %d%%  (充电状态字节 %d)\n", s.Battery.Percent, s.Battery.Charging)
 	}
 	if s.Profile != nil {
-		fmt.Printf("配置档: %d\n", *s.Profile)
+		fmt.Printf("配置: %d（Windows UI 编号，原始值 %d）\n", *s.Profile+1, *s.Profile)
 	}
 	if s.ReportRate != nil {
 		fmt.Printf("回报率: %d Hz\n", *s.ReportRate)
@@ -420,7 +420,7 @@ func printSnapshot(s probe.Snapshot) {
 func runSetSolid(args []string) error {
 	fs := flag.NewFlagSet("set-solid", flag.ContinueOnError)
 	color := fs.String("color", "", "RGB hex color, for example 0000FF")
-	brightness := fs.Int("brightness", 0, "brightness 1..4; 0 keeps the current brightness")
+	brightness := fs.Int("brightness", -1, "brightness 0..4; -1 keeps the current brightness")
 	confirm := fs.Bool("confirm", false, "confirm this single main-light mode/color write")
 	device := fs.String("device", "", "hidraw node name or full device path")
 	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
@@ -433,8 +433,8 @@ func runSetSolid(args []string) error {
 	if *color == "" {
 		return errors.New("-color is required (RRGGBB)")
 	}
-	if *brightness < 0 || *brightness > 4 {
-		return errors.New("-brightness must be 0 (keep current) or 1..4")
+	if *brightness < -1 || *brightness > 4 {
+		return errors.New("-brightness must be -1 (keep current) or 0..4")
 	}
 	items, err := candidateDevices()
 	if err != nil {
@@ -465,7 +465,7 @@ func runSetSolid(args []string) error {
 		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light AlwaysOn is validated")
 	}
 	brightnessValue := before.MainLight.Brightness
-	if *brightness != 0 {
+	if *brightness != -1 {
 		brightnessValue = *brightness
 	}
 	after, err := control.SetMainAlwaysOn(dev, &before, *color, brightnessValue)
@@ -485,7 +485,7 @@ func runSetSolid(args []string) error {
 func runSetBreath(args []string) error {
 	fs := flag.NewFlagSet("set-breath", flag.ContinueOnError)
 	color := fs.String("color", "", "RGB hex color, for example 0000FF")
-	brightness := fs.Int("brightness", 0, "brightness 1..4; 0 keeps the current brightness")
+	brightness := fs.Int("brightness", -1, "brightness 0..4; -1 keeps the current brightness")
 	speed := fs.Int("speed", -1, "speed 0..4; -1 keeps the current speed")
 	confirm := fs.Bool("confirm", false, "confirm this single main-light Breath mode/color write")
 	device := fs.String("device", "", "hidraw node name or full device path")
@@ -499,8 +499,8 @@ func runSetBreath(args []string) error {
 	if *color == "" {
 		return errors.New("-color is required (RRGGBB)")
 	}
-	if *brightness < 0 || *brightness > 4 {
-		return errors.New("-brightness must be 0 (keep current) or 1..4")
+	if *brightness < -1 || *brightness > 4 {
+		return errors.New("-brightness must be -1 (keep current) or 0..4")
 	}
 	if *speed < -1 || *speed > 4 {
 		return errors.New("-speed must be -1 (keep current) or 0..4")
@@ -537,7 +537,7 @@ func runSetBreath(args []string) error {
 		return errors.New("speed can only be set while already in Breath; omit -speed to switch, then use set-speed")
 	}
 	brightnessValue := before.MainLight.Brightness
-	if *brightness != 0 {
+	if *brightness != -1 {
 		brightnessValue = *brightness
 	}
 	speedValue := before.MainLight.Speed
@@ -719,7 +719,7 @@ func openBrowser(url string) error {
 func runSetSideSolid(args []string) error {
 	fs := flag.NewFlagSet("set-side-solid", flag.ContinueOnError)
 	color := fs.String("color", "", "RGB hex color, for example 0000FF")
-	brightness := fs.Int("brightness", 0, "brightness 1..4; 0 keeps the current brightness")
+	brightness := fs.Int("brightness", -1, "brightness 0..4; -1 keeps the current brightness")
 	confirm := fs.Bool("confirm", false, "confirm this single side-light color write")
 	device := fs.String("device", "", "hidraw node name or full device path")
 	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
@@ -732,8 +732,8 @@ func runSetSideSolid(args []string) error {
 	if *color == "" {
 		return errors.New("-color is required (RRGGBB)")
 	}
-	if *brightness < 0 || *brightness > 4 {
-		return errors.New("-brightness must be 0 (keep current) or 1..4")
+	if *brightness < -1 || *brightness > 4 {
+		return errors.New("-brightness must be -1 (keep current) or 0..4")
 	}
 	items, err := candidateDevices()
 	if err != nil {
@@ -764,7 +764,7 @@ func runSetSideSolid(args []string) error {
 		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 side-light AlwaysOn is validated")
 	}
 	brightnessValue := before.SideLight.Brightness
-	if *brightness != 0 {
+	if *brightness != -1 {
 		brightnessValue = *brightness
 	}
 	after, err := control.SetSideAlwaysOn(dev, &before, *color, brightnessValue)
@@ -784,7 +784,7 @@ func runSetSideSolid(args []string) error {
 func runSetSideBreath(args []string) error {
 	fs := flag.NewFlagSet("set-side-breath", flag.ContinueOnError)
 	color := fs.String("color", "", "RGB hex color, for example 0000FF")
-	brightness := fs.Int("brightness", 0, "brightness 1..4; 0 keeps the current brightness")
+	brightness := fs.Int("brightness", -1, "brightness 0..4; -1 keeps the current brightness")
 	confirm := fs.Bool("confirm", false, "confirm this single side-light Breath color write")
 	device := fs.String("device", "", "hidraw node name or full device path")
 	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
@@ -797,8 +797,8 @@ func runSetSideBreath(args []string) error {
 	if *color == "" {
 		return errors.New("-color is required (RRGGBB)")
 	}
-	if *brightness < 0 || *brightness > 4 {
-		return errors.New("-brightness must be 0 (keep current) or 1..4")
+	if *brightness < -1 || *brightness > 4 {
+		return errors.New("-brightness must be -1 (keep current) or 0..4")
 	}
 	items, err := candidateDevices()
 	if err != nil {
@@ -829,7 +829,7 @@ func runSetSideBreath(args []string) error {
 		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 side-light Breath is validated")
 	}
 	brightnessValue := before.SideLight.Brightness
-	if *brightness != 0 {
+	if *brightness != -1 {
 		brightnessValue = *brightness
 	}
 	after, err := control.SetSideBreath(dev, &before, *color, brightnessValue, 2)

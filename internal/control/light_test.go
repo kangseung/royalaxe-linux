@@ -27,13 +27,15 @@ func TestMainBrightnessFrameMatchesOfficialLayoutAndBIT8(t *testing.T) {
 
 func TestMainBrightnessFrameRejectsUnsafeInput(t *testing.T) {
 	light := probe.LightState{Mode: 6, Speed: 2, Option: 8, RGB: "#B4B4B4"}
-	for _, brightness := range []int{-1, 0, 5} {
+	for _, brightness := range []int{-1, 5} {
 		if _, err := MainBrightnessFrame(&light, brightness); err == nil {
 			t.Errorf("brightness %d was accepted", brightness)
 		}
 	}
-	if _, err := MainBrightnessFrame(&light, 1); err != nil {
-		t.Fatalf("valid input rejected: %v", err)
+	for _, brightness := range []int{0, 1, 4} {
+		if _, err := MainBrightnessFrame(&light, brightness); err != nil {
+			t.Fatalf("valid brightness %d rejected: %v", brightness, err)
+		}
 	}
 }
 

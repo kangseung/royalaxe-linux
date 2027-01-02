@@ -1,0 +1,68 @@
+{
+  "description": "Real-hardware XL98 brightness 0=Windows 关闭 validation, 2027-01-02, USB. Sanitized.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "brightness0 (Windows HUB brightness slider step 关闭)",
+  "windowsEvidence": "ROYALAXE HUB v1.0.5 light page labels; KB.ini LightRange=0x040400",
+  "postWriteSilenceSeconds": 3,
+  "main": {
+    "before": {
+      "mode": 6,
+      "modeName": "繁星点点",
+      "speed": 2,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#B4B4B4"
+    },
+    "afterWrite": {
+      "mode": 6,
+      "modeName": "繁星点点",
+      "speed": 2,
+      "brightness": 0,
+      "option": 8,
+      "rgb": "#B4B4B4"
+    },
+    "afterRestore": {
+      "mode": 6,
+      "modeName": "繁星点点",
+      "speed": 2,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#B4B4B4"
+    },
+    "frameBrightness0First9Hex": "0706020008b4b4b4cc",
+    "rawAfterWrite": "8706020008b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "stateSameAfterRestoreExceptTimeAndPath": true
+  },
+  "side": {
+    "before": {
+      "mode": 1,
+      "modeName": "常亮",
+      "speed": 0,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#FAFFFA"
+    },
+    "afterWrite": {
+      "mode": 1,
+      "modeName": "常亮",
+      "speed": 0,
+      "brightness": 0,
+      "option": 8,
+      "rgb": "#FAFFFA"
+    },
+    "afterRestore": {
+      "mode": 1,
+      "modeName": "常亮",
+      "speed": 0,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#FAFFFA"
+    },
+    "frameBrightness0First9Hex": "0801000008fafffafb",
+    "rawAfterWrite": "8801000008fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "stateSameAfterRestoreExceptTimeAndPath": true
+  },
+  "errorsAfterWrite": []
+}

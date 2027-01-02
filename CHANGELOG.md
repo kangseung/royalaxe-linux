@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 — Windows HUB parity review
+
+- Opened the extracted official ROYALAXE HUB v1.0.5 on Windows and compared its
+  XL98 lighting page, Chinese labels, ranges, and control directions.
+- XL98 mode names now come from the Windows KB.ini/ven.xml mapping (mode 6 is
+  繁星点点, not the macOS-derived 雨滴). Other unverified models keep fallback
+  names; unknown XL98 modes show "模式 N" rather than a fabricated name.
+- Brightness now accepts 0..4 as on the Windows slider: 0=关闭, then
+  25/50/75/100%. Main and side 0 writes were hardware-tested and restored.
+- Speed buttons now run 4→0 with 快/慢 labels, matching the observed Windows
+  direction (clicking Windows 快 wrote raw 0 → decoded speed 4).
+- The UI displays Windows "单色/全彩" labels from option low nibble 7/8 and
+  profile numbers using the Windows 1-based presentation (raw JSON unchanged).
+- Added docs/WINDOWS_PARITY_REVIEW.md. The dashboard remains a scope-limited
+  diagnostic UI, not a pixel-for-pixel clone of the Windows HUB.
+
 ## 1.0.0 — delivery audit for the verified XL98 lighting scope
 
 - Consolidated the verified read-only and optional light-control surface into

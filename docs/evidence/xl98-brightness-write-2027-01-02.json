@@ -10,7 +10,7 @@
   "frameRestore4First9Hex": "0706020408b4b4b4c8",
   "before": {
     "mode": 6,
-    "modeName": "雨滴",
+    "modeName": "繁星点点",
     "speed": 2,
     "brightness": 4,
     "option": 8,
@@ -18,7 +18,7 @@
   },
   "afterWrite": {
     "mode": 6,
-    "modeName": "雨滴",
+    "modeName": "繁星点点",
     "speed": 2,
     "brightness": 3,
     "option": 8,
@@ -26,7 +26,7 @@
   },
   "afterRestore": {
     "mode": 6,
-    "modeName": "雨滴",
+    "modeName": "繁星点点",
     "speed": 2,
     "brightness": 4,
     "option": 8,
