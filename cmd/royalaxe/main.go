@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.10.0-dev"
+var version = "1.0.0"
 
 func main() {
 	if len(os.Args) < 2 {

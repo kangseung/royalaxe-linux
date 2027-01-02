@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 — delivery audit for the verified XL98 lighting scope
+
+- Consolidated the verified read-only and optional light-control surface into
+  the first 1.0 release.
+- Added `docs/COMPLETION_AUDIT.md`, which maps the delivered client, hardware
+  evidence, explicit exclusions, and reproducible validation steps.
+- No new write field was added in this release. Physical Linux-host connection
+  testing and full feature parity remain explicitly unverified.
+
 ## 0.10.0 — side-light speed validation
 
 - Validated side-light speed as a raw byte (unlike the main light's 4-speed):
