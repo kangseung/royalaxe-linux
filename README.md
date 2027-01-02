@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.5.0 只读 + 已验证灯光写入预览**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.6.0 只读 + 已验证灯光写入预览**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -23,10 +23,11 @@
 | 只读：键位表（8 页、512 字节、128 个 4 字节槽位） | 已实现；XL98 USB / 0x0113 真机读取，和出厂默认矩阵一致 |
 | 主灯、侧灯亮度写入（仅 XL98 / 固件 0x0113） | **两灯均实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
 | 主灯速度写入（仅 XL98 / 固件 0x0113） | **已实机写入并恢复 2→3→2**；默认关闭，需显式开启实验写入 |
+| 主灯常亮模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到常亮蓝色并恢复雨滴状态**；默认关闭，需显式开启实验写入 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
 | Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举，并已用它完成 XL98 真机验证；不是正式发布目标 |
 | 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
-| 其他灯效修改、改键、宏、屏幕、刷新率 | **尚未实现**，也没有发送这些 SET 的代码路径 |
+| 其他灯效模式 / RGB 字段、改键、宏、屏幕、刷新率 | **尚未实现**，也没有发送这些 SET 的代码路径 |
 | 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，也不在本次只读里程碑内 |
 
 现已读取到实物 **ROYALAXE XL98** 的 64 字节 Feature Report 应答：USB
@@ -34,7 +35,8 @@
 全部成功且解码一致，详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
 Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75 和
 2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启实验写入之后，才会发送
-主灯或侧灯亮度 SET，以及主灯速度 SET（均已在 XL98 / 固件 0x0113 上验证）。它不是完整替代品。
+主灯或侧灯亮度、主灯速度，以及主灯常亮颜色 SET（均已在 XL98 / 固件 0x0113 上验证）。
+它不是完整替代品。
 
 ## 为什么重写而不是把 Mac 版搬过来
 
@@ -81,11 +83,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=0.5.0
-make linux-arm64 VERSION=0.5.0
+make linux-amd64 VERSION=0.6.0
+make linux-arm64 VERSION=0.6.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.5.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.6.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
@@ -138,7 +140,7 @@ byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回�
 应答。`probe` 与仪表盘的读取部分调用同一个只读函数。默认的 `serve` / `probe`
 没有 SET 代码路径、没有固件写入、没有设备重置、没有原始写接口。
 
-目前只开放 **XL98、固件 0x0113 的主灯/侧灯亮度和主灯速度**。在只读验证通过后，我用官方
+目前只开放 **XL98、固件 0x0113 的主灯/侧灯亮度、主灯速度和主灯常亮颜色**。在只读验证通过后，我用官方
 `HnG2.setLightSetting` / `setSLEDParam` 的相同布局各发出一条 BIT8 校验的
 `SET_LEDPARAM 0x07` / `SET_SLEDPARAM 0x08`，把亮度 4→3，完全静默 3 秒后回读为 3，
 再发送原始值恢复 4，并确认恢复后的设备状态与写入前一致（仅排除采集时间和能力元数据）。
@@ -149,20 +151,27 @@ byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回�
 变为 `04 - 3 = 01`，静默 3 秒后回读速度 3，再恢复 2；亮度、颜色和侧灯没有变化。
 这验证的是主灯速度字节，不是新的灯效模式。
 
+继续测试了官方 `LightAlwaysOn`：发送 mode `1`、option `7`、RGB `#0000FF`、当前亮度 4
+的帧 `07 01 00 04 07 00 00 ff ed ...`，静默 3 秒后回读为模式 1 / option 7 / `#0000FF`，
+再发送原始“雨滴”状态帧恢复 mode 6、option 8、`#B4B4B4`，整份状态与写入前相等。
+在 AlwaysOn 下固件把 speed 留为 2（该模式不使用 speed）；这属于固件行为，不是未验证字段的断言。
+
 ```bash
 # 单次写入：主灯亮度；加 -target side 则是侧灯
 ./royalaxe set-brightness -value 3 -confirm
 ./royalaxe set-brightness -target side -value 3 -confirm
 # 主灯速度：0 到 4
 ./royalaxe set-speed -value 3 -confirm
+# 主灯切到常亮并设置颜色（亮度默认保持当前值）
+./royalaxe set-solid -color 0000FF -confirm
 
 # 或者显式开启网页的写入开关；不加这个参数时始终只读
 ./royalaxe serve --allow-experimental-writes
 ```
 
 写入前会再次完整读取并检查 `GET_INFOR` + `GET_REV`；不匹配就拒绝。不知道结果时
-不会自动重试，也不会扩大成批量写入。其他型号、固件、模式、RGB、改键、宏、屏幕和
-刷机仍然只读或未实现。
+不会自动重试，也不会扩大成批量写入。其他型号、固件、未验证的灯效模式/RGB、改键、
+宏、屏幕和刷机仍然只读或未实现。
 
 ## 只读键位表
 
@@ -188,7 +197,7 @@ internal/protocol/       64 字节帧、校验和、Feature Report 会话
 internal/hidraw/         Linux hidraw ioctl 与 HID report descriptor 解析
 internal/probe/          八个只读查询与应答解码
 internal/keymap/         8 页键位表读取、GET_REV 标记与默认矩阵比较
-internal/control/        已验证写入：XL98 主灯/侧灯亮度、主灯速度帧、门控与回读
+internal/control/        已验证写入：XL98 主灯/侧灯亮度、主灯速度、AlwaysOn 颜色
 internal/web/            嵌入二进制的本地网页仪表盘
 contrib/99-royalaxe.rules  hidraw udev 权限规则
 docs/                    静态分析、协议、支持列表与安全说明

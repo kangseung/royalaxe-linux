@@ -7,9 +7,9 @@ It sends HID Feature Reports only to a hidraw interface whose USB/HID identity
 is in its small ROYALAXE allow-list and whose report descriptor has the vendor
 collection usage (`0xffff:2`).
 
-Three fields are writable: main-light brightness, side-light brightness and
-main-light speed on XL98 firmware 0x0113. All are closed by default and require
-either a confirmed CLI command or a dashboard started with
+Validated writes on XL98 firmware 0x0113 are main-light brightness, side-light
+brightness, main-light speed and the main-light AlwaysOn mode/color. All are
+closed by default and require either a confirmed CLI command or a dashboard started with
 `--allow-experimental-writes` plus the explicit write header. Each waits three
 seconds with no commands, then reads back. Other lighting fields, firmware
 flashing, bootloader entry, reset, key remapping, macros, screen content and

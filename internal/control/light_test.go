@@ -91,3 +91,24 @@ func TestMainSpeedFrameChangesOnlySpeedByte(t *testing.T) {
 		}
 	}
 }
+
+func TestMainAlwaysOnFrameAndRestoreFrame(t *testing.T) {
+	light := probe.LightState{Mode: 6, Speed: 2, Brightness: 4, Option: 8, RGB: "#B4B4B4"}
+	frame, err := MainAlwaysOnFrame("#0000FF", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [9]byte{0x07, 0x01, 0x00, 0x04, 0x07, 0x00, 0x00, 0xff, 0xed}
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("always-on frame[%d] = %#x, want %#x (header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+	restore, err := MainStateFrame(&light)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restore[9] != 0 || restore[2] != 0x02 || restore[1] != 0x06 || restore[4] != 0x08 {
+		t.Fatalf("restore frame does not reproduce the original state: %x", restore[:10])
+	}
+}

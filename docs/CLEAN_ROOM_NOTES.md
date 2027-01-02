@@ -7,7 +7,7 @@
    - macOS DMG：提取出 Electron 外壳、`dist/index.js`、`main.js` 和 x86_64 Mach-O 的 `iot_driver`。
 2. 读取公开的 JavaScript 界面/协议代码、型号表和资源路径，理解 Feature Report 的帧格式、只读命令和型号 ID。
 3. 在相同主题的公开项目 [KeyBoardMAX](https://github.com/RickeyRen/KeyBoardMAX)（MIT）中交叉核对了 Y98/D98 的帧格式、校验和和写后时序风险。
-4. 用 Go 重新实现 Linux `hidraw` 传输、只读查询、型号识别、错误处理和本地网页 UI；随后在 XL98 实机上验证了经过门控的主灯/侧灯亮度和主灯速度写入。**没有把原厂 JavaScript、图片、字体、固件、原生程序或反编译输出复制进仓库。**
+4. 用 Go 重新实现 Linux `hidraw` 传输、只读查询、型号识别、错误处理和本地网页 UI；随后在 XL98 实机上验证了经过门控的主灯/侧灯亮度、主灯速度和主灯 AlwaysOn 颜色写入。**没有把原厂 JavaScript、图片、字体、固件、原生程序或反编译输出复制进仓库。**
 
 这不是严格意义上的“从未见过实现”的 clean-room；实现者确实读过本地解包出的前端代码，并用公开参考做了交叉核对。更准确的说法是：**独立重写、只依据互操作性事实，不包含厂商表达性代码和素材**。
 

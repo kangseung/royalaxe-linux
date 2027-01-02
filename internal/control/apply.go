@@ -159,3 +159,62 @@ func SetMainSpeed(t protocol.Transport, before *probe.Snapshot, speed int) (prob
 	}
 	return after, nil
 }
+
+// SetMainAlwaysOn switches the main light to the official non-dazzle
+// "LightAlwaysOn" mode with a chosen RGB color and brightness. It is only a
+// lab-validated operation for XL98 firmware 0x0113.
+func SetMainAlwaysOn(t protocol.Transport, before *probe.Snapshot, color string, brightness int) (probe.Snapshot, error) {
+	if !MainAlwaysOnSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("main-light mode write is not validated for this model/firmware")
+	}
+	wantRGB, err := normalizedRGB(color)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	frame, err := MainAlwaysOnFrame(wantRGB, brightness)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send main-light always-on write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.MainLight == nil {
+		return after, fmt.Errorf("readback did not contain main-light state")
+	}
+	if after.MainLight.Mode != 1 || after.MainLight.Option != 7 ||
+		after.MainLight.Brightness != brightness || after.MainLight.RGB != wantRGB {
+		return after, fmt.Errorf("readback main-light mode/color did not match the validated AlwaysOn request")
+	}
+	return after, nil
+}
+
+// RestoreMainLight is a hardware-lab helper: it sends the exact frame for a
+// previously captured main-light state and verifies readback equality.
+func RestoreMainLight(t protocol.Transport, original *probe.LightState) (probe.Snapshot, error) {
+	if original == nil {
+		return probe.Snapshot{}, fmt.Errorf("no original light state")
+	}
+	frame, err := MainStateFrame(original)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send main-light restore: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.MainLight == nil || *after.MainLight != *original {
+		return after, fmt.Errorf("readback did not match the original main-light state")
+	}
+	return after, nil
+}

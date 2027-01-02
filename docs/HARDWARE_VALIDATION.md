@@ -103,6 +103,24 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 [docs/evidence/xl98-speed-write-2027-01-02.json](evidence/xl98-speed-write-2027-01-02.json)。
 此项只验证了当前模式下的 speed 字节和静默策略，未验证模式切换、其他模式或 RGB。
 
+### 第四次受控写入：主灯 AlwaysOn 蓝色，再恢复原模式
+
+在同一 XL98 / 固件 0x0113 上，用官方 `LightAlwaysOn` 布局做了模式与颜色实验：
+
+- 写入前主灯：mode 6（雨滴）、speed 2、brightness 4、option 8、RGB `#B4B4B4`；
+- 发送 `07 01 00 04 07 00 00 ff ed` + 零填充（mode 1、raw speed 0、亮度 4、
+  option 7、RGB `#0000FF`），静默 3 秒后稀疏 `GET_REV` 确认可达；
+- 回读 `87 01 02 04 07 00 00 ff ...`：mode 1（常亮）、option 7、RGB `#0000FF`、
+  亮度 4，`errors=[]`。固件在本次读取中保留了 speed 原始字节 2；AlwaysOn 不使用
+  speed，因此不把它当成本次写入必须改动的字段；
+- 发送原始“雨滴”完整状态帧 `07 06 02 04 08 b4 b4 b4 c8 ...`，静默并回读；除采集
+  时间与路径外，整份状态与写入前一致。随后正式 CLI 和 opt-in Web API 的
+  `/api/light/solid` 也各完成一次常亮写入并恢复。
+
+脱敏证据见 [docs/evidence/xl98-always-on-write-2027-01-02.json](evidence/xl98-always-on-write-2027-01-02.json)。
+这验证的是一种明确模式（`AlwaysOn` + 非 dazzle + 指定 RGB）和恢复路径；不是整个
+灯效模式/颜色选择矩阵。
+
 ### 只读键位表：8 页 512 字节
 
 在同一次连接中还验证了 `GET_KEYMATRIX 0x89` 的只读路径：
@@ -136,6 +154,7 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 - E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
 - 2.4G 接收器、蓝牙；
 - `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
-- 主灯/侧灯亮度和主灯速度以外的其他写入、键位表写入、改键、宏、磁轴/摇杆、屏幕内容、固件升级；
+- 主灯/侧灯亮度、主灯速度和 AlwaysOn 颜色以外的其他模式/RGB 写入、键位表写入、
+  改键、宏、磁轴/摇杆、屏幕内容、固件升级；
 - Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
   `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

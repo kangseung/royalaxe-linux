@@ -1,0 +1,49 @@
+{
+  "description": "Real-hardware XL98 main-light AlwaysOn color/mode experiment, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "mainLight.alwaysOn",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_LEDPARAM 0x07",
+  "requested": {
+    "mode": 1,
+    "option": 7,
+    "rgb": "#0000FF",
+    "brightness": 4
+  },
+  "frameAlwaysOnBlueFirst9Hex": "07010004070000ffed",
+  "restoreFrameFirst9Hex": "0706020408b4b4b4c8",
+  "before": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "afterWrite": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 2,
+    "brightness": 4,
+    "option": 7,
+    "rgb": "#0000FF"
+  },
+  "afterRestore": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "rawMainLightBefore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterWrite": "87010204070000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterRestore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "stateSameAfterRestoreExceptTimeAndPath": true,
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": [],
+  "note": "AlwaysOn speed field came back as 2 (the previous raw speed byte was retained by firmware); the AlwaysOn mode does not use speed. Production CLI and opt-in Web API repeated the always-on write and restored the original state."
+}

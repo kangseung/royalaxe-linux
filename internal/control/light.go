@@ -24,6 +24,7 @@ const (
 	MainBrightnessCapability = "mainLight.brightness"
 	SideBrightnessCapability = "sideLight.brightness"
 	MainSpeedCapability      = "mainLight.speed"
+	MainAlwaysOnCapability   = "mainLight.alwaysOn"
 )
 
 func validatedDevice(s probe.Snapshot) bool {
@@ -46,6 +47,10 @@ func MainSpeedSupported(s probe.Snapshot) bool {
 	return validatedDevice(s) && s.MainLight != nil
 }
 
+func MainAlwaysOnSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.MainLight != nil
+}
+
 func AddCapabilities(s *probe.Snapshot) {
 	var capabilities []string
 	if MainBrightnessSupported(*s) {
@@ -56,6 +61,9 @@ func AddCapabilities(s *probe.Snapshot) {
 	}
 	if MainSpeedSupported(*s) {
 		capabilities = append(capabilities, MainSpeedCapability)
+	}
+	if MainAlwaysOnSupported(*s) {
+		capabilities = append(capabilities, MainAlwaysOnCapability)
 	}
 	s.WriteCapabilities = capabilities
 }
@@ -114,4 +122,48 @@ func MainSpeedFrame(light *probe.LightState, speed int) ([protocol.ReportSize]by
 	frame[2] = byte(4 - speed)
 	protocol.Finalize(&frame, protocol.ChecksumBit8)
 	return frame, nil
+}
+
+func parseRGB(color string) ([3]byte, error) {
+	var rgb [3]byte
+	text := strings.TrimPrefix(strings.ToUpper(color), "#")
+	b, err := hex.DecodeString(text)
+	if err != nil || len(b) != 3 {
+		return rgb, fmt.Errorf("invalid RGB %q (want RRGGBB)", color)
+	}
+	copy(rgb[:], b)
+	return rgb, nil
+}
+
+func normalizedRGB(color string) (string, error) {
+	rgb, err := parseRGB(color)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]), nil
+}
+
+// MainAlwaysOnFrame builds the official "LightAlwaysOn" variant of
+// HnG2.setLightSetting: mode 1, a non-dazzle option (7), chosen RGB, current
+// brightness, and a zero raw speed field (the mode does not use speed).
+func MainAlwaysOnFrame(color string, brightness int) ([protocol.ReportSize]byte, error) {
+	var frame [protocol.ReportSize]byte
+	if brightness < 1 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	rgb, err := parseRGB(color)
+	if err != nil {
+		return frame, err
+	}
+	frame[0], frame[1], frame[2], frame[3], frame[4] = cmdSetLEDParam, 1, 0, byte(brightness), 7
+	frame[5], frame[6], frame[7] = rgb[0], rgb[1], rgb[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
+}
+
+// MainStateFrame rebuilds the official main-light setter payload from a
+// complete LightState. It is used only by the reversible hardware lab to
+// restore a captured original state after a mode experiment.
+func MainStateFrame(light *probe.LightState) ([protocol.ReportSize]byte, error) {
+	return brightnessFrame(cmdSetLEDParam, light, light.Brightness, true)
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 — AlwaysOn mode and color validation
+
+- Validated the official non-dazzle `LightAlwaysOn` main-light branch on XL98
+  firmware 0x0113: mode 6→1, option 8→7, RGB #B4B4B4→#0000FF, then restored
+  the exact original state. Each write waited three seconds and was read back.
+- Added `royalaxe set-solid -color RRGGBB -confirm`, `/api/light/solid`, and a
+  color input with “设为常亮” in the dashboard. Brightness defaults to the current
+  value; an optional 1..4 override is accepted.
+- The Firmware retained the previous main-light speed byte in AlwaysOn mode
+  (speed is not used by that mode); it is not treated as a validated field.
+- One mode/color branch is validated, not the entire mode/RGB matrix.
+
 ## 0.5.0 — main-light speed validation
 
 - Validated main-light speed on XL98 firmware 0x0113: speed 2→3→2, preserving
