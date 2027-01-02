@@ -1,0 +1,65 @@
+# 实机验证记录
+
+## 2027-01-02 — ROYALAXE XL98，USB，固件 0x0113
+
+这是本项目第一次读取到真实键盘的 Feature Report 应答。此前所有协议测试都使用
+模拟 transport。
+
+### 设备
+
+| 项目 | 值 |
+| --- | --- |
+| 型号 | ROYALAXE XL98 |
+| 连接 | USB 有线（Windows 的 HID 设备路径显示为 `MI_02` 厂商 collection） |
+| USB VID:PID | `0x3151:0x4015` |
+| HID Collection | Usage Page `0xffff`, Usage `2` |
+| Feature Report 长度 | 65 字节（report ID 0 + 64 字节 payload） |
+| `GET_INFOR` 型号 ID | `932`（`xl98` / `yc500_xl98_soc`） |
+| `GET_REV` | `0x0113`（275） |
+| 读取日期 | 2027-01-02，Asia/Shanghai |
+
+读取使用仓库的可选 Windows 只读探针；未打开蓝牙，未发送任何 SET / RESET / OTA 命令。
+
+### 第一次读取
+
+| 查询 | 原始 payload（省略尾部零） | 解码 |
+| --- | --- | --- |
+| `GET_INFOR 0x8f` | `8f a4 03 00 00 00 00 70` | 型号 ID 932 → XL98 |
+| `GET_REV 0x80` | `80 13 01 00 00 00 00 7f` | 固件 `0x0113` |
+| `GET_PROFILE 0x85` | `85 00 00 00 00 00 00 7a` | 当前配置档 0 |
+| `GET_BATTERY 0x83` | `83 00 01 00 00 00 00 7c` | 电量字节 0，状态字节 1；状态语义尚未确认 |
+| `GET_REPORT 0x84` | `84 00 02 00 00 00 00 7b` | 500 Hz |
+| `GET_KBOPTION 0x86` | `86 00 00 00 00 00 00 79` | 全部开关字节为 0 |
+| `GET_LEDPARAM 0x87` | `87 06 02 04 08 b4 b4 b4` | 模式 6“雨滴”，speed 2，亮度 4，option 8，RGB #B4B4B4 |
+| `GET_SLEDPARAM 0x88` | `88 01 00 04 08 fa ff fa` | 模式 1“常亮”，speed 4，亮度 4，option 8，RGB #FAFFFA |
+
+Byte 7 是驱动/客户端添加的 BIT7 校验和，尾部的零是未使用字节。上表声称的语义只适用于
+实际读到的数值；例如当前 option=8 的具体 UI 含义（是否“炫彩”）、电量状态字节 1
+究竟表示“充电中”还是“已充满”，还需要与官方界面或更多状态对照，不能仅凭这一次读数断言。
+
+### 可重复性
+
+- 连续调用 5 次 `probe --json`，每次 8 个查询，全部返回回显正确的 64 字节应答，`errors=0`；
+- 去掉采集时间后，5 次的全部解码字段和原始 64 字节应答完全相同；
+- 命令间隔约 0.8 秒，未进行任何写入。
+
+### 修复的接入问题
+
+第一次连接时 Windows 仍把 7 个接口都列为候选。原因是 Windows
+`HidP_GetCaps` 的成功返回值是 `HIDP_STATUS_SUCCESS (0x00110000)`，不是 0；修复后：
+
+- 只有 Usage Page `0xffff` / Usage 2 的 `MI_02` collection 会进入候选；
+- 键盘、消费者控制、系统控制等其他 collection 被排除，`devices` 中不再显示为候选。
+
+原始应答的脱敏固定样本在
+`internal/probe/testdata/xl98-usb-0x0113.json`，由
+`TestReadSnapshotRealXL98Capture` 重放；它不包含设备路径、实例 ID 或序列号。
+
+### 尚未验证
+
+- E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
+- 2.4G 接收器、蓝牙；
+- `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
+- 任何写入、改键、宏、磁轴/摇杆、屏幕内容、固件升级；
+- Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
+  `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

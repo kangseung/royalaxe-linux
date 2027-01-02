@@ -106,9 +106,8 @@ func listDeviceViews() ([]DeviceView, error) {
 	for _, info := range all {
 		known := devices.IsKnownOD(info.VendorID, info.ProductID)
 		// A known keyboard exposes several HID interfaces. Only the vendor
-		// configuration collection (0xffff/2) is probed. If the descriptor
-		// could not be read, keep it visible as a diagnostic candidate.
-		candidate := known && (!info.DescriptorParsed || info.VendorCollection)
+		// configuration collection (0xffff/2) is probed.
+		candidate := known && info.DescriptorParsed && info.VendorCollection
 		if !candidate {
 			continue
 		}

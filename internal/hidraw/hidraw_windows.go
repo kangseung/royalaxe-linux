@@ -204,7 +204,9 @@ func inspectHID(path string, index int) DeviceInfo {
 		var caps [64]uint16
 		status, _, _ := procHidPGetCaps.Call(preparsed, uintptr(unsafe.Pointer(&caps[0])))
 		runtime.KeepAlive(caps)
-		if status == 0 { // HIDP_STATUS_SUCCESS
+		// HIDP_STATUS_SUCCESS is not zero: it is
+		// (0 << 28) | (0x11 << 16) | 0 = 0x00110000.
+		if status == 0x00110000 {
 			info.DescriptorParsed = true
 			info.UsagePage, info.Usage = caps[1], caps[0]
 			info.FeatureReportLen = int(caps[4])

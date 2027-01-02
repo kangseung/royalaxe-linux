@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- First real-hardware validation: ROYALAXE XL98 over USB (`0x3151:0x4015`,
+  firmware `0x0113`, model ID 932). All eight GET queries returned the
+  expected echo; five consecutive snapshots decoded identically.
+- Fixed Windows `HidP_GetCaps` success detection (`HIDP_STATUS_SUCCESS` is
+  `0x00110000`) and restricted device selection to the vendor collection
+  (`0xffff:2`) only. The connected keyboard, consumer and system collections
+  are no longer candidates.
+- Added a sanitized real-capture fixture and replay test.
+- Added `docs/HARDWARE_VALIDATION.md` with raw replies and limits.
+
 ## 0.1.1 — release packaging
 
 - GitHub release tarballs now include the linked `docs/`, `SECURITY.md` and

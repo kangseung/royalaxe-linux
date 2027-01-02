@@ -84,7 +84,11 @@ func deviceInventory(includeAll bool) ([]deviceJSON, error) {
 	out := make([]deviceJSON, 0, len(all))
 	for _, info := range all {
 		known := devices.IsKnownOD(info.VendorID, info.ProductID)
-		candidate := known && (!info.DescriptorParsed || info.VendorCollection)
+		// Only the vendor configuration collection is allowed to receive
+		// feature reports. After fixing Windows HIDP_GetCaps, the real XL98
+		// reports Usage Page 0xffff / Usage 2 on MI_02; its keyboard and
+		// consumer-control collections must never be selected by fallback.
+		candidate := known && info.DescriptorParsed && info.VendorCollection
 		if !candidate && !includeAll {
 			continue
 		}

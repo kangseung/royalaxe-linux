@@ -1,6 +1,9 @@
 package probe
 
 import (
+	"encoding/hex"
+	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/kangseung/royalaxe-linux/internal/protocol"
@@ -77,6 +80,65 @@ func TestReadSnapshot(t *testing.T) {
 		if frame[1] != wantProfiles[i] {
 			t.Errorf("request %d (0x%02x) profile byte = %d, want %d", i, frame[0], frame[1], wantProfiles[i])
 		}
+	}
+}
+
+// TestReadSnapshotRealXL98Capture replays the unmodified feature-report
+// replies captured from a real XL98 over USB on 2027-01-02 (firmware 0x0113).
+// The fixture contains no device path, serial number or user data.
+func TestReadSnapshotRealXL98Capture(t *testing.T) {
+	body, err := os.ReadFile("testdata/xl98-usb-0x0113.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		RawResponses map[string]string `json:"rawResponses"`
+	}
+	if err := json.Unmarshal(body, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	replies := make(map[byte][]byte, len(fixture.RawResponses))
+	for _, text := range fixture.RawResponses {
+		raw, err := hex.DecodeString(text)
+		if err != nil {
+			t.Fatalf("fixture hex: %v", err)
+		}
+		if len(raw) != protocol.ReportSize {
+			t.Fatalf("fixture reply has %d bytes, want 64", len(raw))
+		}
+		replies[raw[0]] = append([]byte(nil), raw[1:]...)
+	}
+	s := ReadSnapshot(&fakeKeyboard{replies: replies})
+	if s.ModelID == nil || *s.ModelID != 932 || s.Model != "XL98" || s.Internal != "yc500_xl98_soc" {
+		t.Fatalf("model: %#v", s)
+	}
+	if s.Firmware == nil || *s.Firmware != 0x0113 || s.FirmwareHex != "0x0113" {
+		t.Fatalf("firmware: %#v", s.Firmware)
+	}
+	if s.Battery == nil || s.Battery.Percent != 0 || s.Battery.Charging != 1 {
+		t.Fatalf("battery: %#v", s.Battery)
+	}
+	if s.Profile == nil || *s.Profile != 0 {
+		t.Fatalf("profile: %#v", s.Profile)
+	}
+	if s.ReportRate == nil || *s.ReportRate != 500 {
+		t.Fatalf("report rate: %#v", s.ReportRate)
+	}
+	if s.Options == nil || *s.Options != (KeyboardOptions{}) {
+		t.Fatalf("keyboard options: %#v", s.Options)
+	}
+	if s.MainLight == nil || *s.MainLight != (LightState{
+		Mode: 6, ModeName: "雨滴", Speed: 2, Brightness: 4, Option: 8, RGB: "#B4B4B4",
+	}) {
+		t.Fatalf("main light: %#v", s.MainLight)
+	}
+	if s.SideLight == nil || *s.SideLight != (LightState{
+		Mode: 1, ModeName: "常亮", Speed: 4, Brightness: 4, Option: 8, RGB: "#FAFFFA",
+	}) {
+		t.Fatalf("side light: %#v", s.SideLight)
+	}
+	if len(s.Errors) != 0 || !s.ReadOnly {
+		t.Fatalf("errors/read-only: %#v", s)
 	}
 }
 
