@@ -21,11 +21,12 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/control"
 	"github.com/kangseung/royalaxe-linux/internal/devices"
 	"github.com/kangseung/royalaxe-linux/internal/hidraw"
+	"github.com/kangseung/royalaxe-linux/internal/keymap"
 	"github.com/kangseung/royalaxe-linux/internal/probe"
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.2.0-dev"
+var version = "0.3.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -41,6 +42,8 @@ func main() {
 		err = runProbe(args)
 	case "set-brightness":
 		err = runSetBrightness(args)
+	case "keymap":
+		err = runKeymap(args)
 	case "serve":
 		err = runServe(args)
 	case "version", "--version", "-V":
@@ -66,6 +69,7 @@ Usage:
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
   royalaxe set-brightness -value 1..4 -confirm [-device id] [-json]
                                                One validated main-light write
+  royalaxe keymap [-device id] [-json]       Read the 512-byte XL98 keymap
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
   royalaxe version
@@ -208,6 +212,72 @@ func runProbe(args []string) error {
 		return enc.Encode(snap)
 	}
 	printSnapshot(snap)
+	return nil
+}
+
+func runKeymap(args []string) error {
+	fs := flag.NewFlagSet("keymap", flag.ContinueOnError)
+	device := fs.String("device", "", "hidraw node name or full device path")
+	asJSON := fs.Bool("json", false, "emit the decoded matrix report as JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	items, err := candidateDevices()
+	if err != nil {
+		return err
+	}
+	var chosen *deviceJSON
+	for i := range items {
+		name := filepath.Base(items[i].Node)
+		if *device == "" || *device == name || *device == items[i].Node {
+			chosen = &items[i]
+			break
+		}
+	}
+	if chosen == nil {
+		return errors.New("no supported ROYALAXE vendor configuration interface found")
+	}
+	dev, err := hidraw.Open(chosen.Node)
+	if err != nil {
+		return err
+	}
+	defer dev.Close()
+	snap := probe.ReadSnapshot(dev)
+	if len(snap.Errors) != 0 {
+		return fmt.Errorf("keymap preflight reads failed: %v", snap.Errors)
+	}
+	profile := 0
+	if snap.Profile != nil {
+		profile = *snap.Profile
+	}
+	matrix, err := keymap.ReadMatrix(dev, profile)
+	if err != nil {
+		return err
+	}
+	modelID := 0
+	if snap.ModelID != nil {
+		modelID = *snap.ModelID
+	}
+	var firmware uint16
+	if snap.Firmware != nil {
+		firmware = *snap.Firmware
+	}
+	report := keymap.BuildReport(matrix, profile, modelID, firmware)
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(report)
+	}
+	fmt.Printf("键位表: profile=%d, %d 字节, %d 个 4 字节槽位\n", report.Profile, len(matrix), len(report.Entries))
+	if report.DefaultAvailable && report.MatchesXL98Default != nil {
+		if *report.MatchesXL98Default {
+			fmt.Println("与已内嵌的 XL98 固件 0x0113 出厂默认矩阵一致。")
+		} else {
+			fmt.Printf("与出厂默认矩阵有 %d 个槽位不同: %v\n", report.ChangedCount, report.ChangedIndices)
+		}
+	} else {
+		fmt.Println("此型号/固件没有内嵌的默认矩阵；仅输出原始 512 字节。")
+	}
 	return nil
 }
 

@@ -109,6 +109,7 @@
       const snapshot = await requestJSON("/api/snapshot?node=" + encodeURIComponent(node));
       if (sequence !== state.requestSeq) return;
       state.snapshot = snapshot;
+      resetKeymap();
       renderSnapshot(snapshot);
       showOnly("snapshot");
     } catch (error) {
@@ -116,6 +117,41 @@
       state.snapshot = null;
       showOnly("error");
       $("error-text").textContent = error.message;
+    }
+  }
+
+  function resetKeymap() {
+    $("keymap-summary").textContent = "只读：读取 8 个 64 字节页面，并与已知 XL98 默认矩阵比较。";
+    $("keymap-details").hidden = true;
+    $("keymap-grid").innerHTML = "";
+    $("read-keymap").disabled = false;
+  }
+
+  async function loadKeymap() {
+    if (!state.snapshot || !state.snapshot.path || $("read-keymap").disabled) return;
+    const button = $("read-keymap");
+    button.disabled = true;
+    $("keymap-summary").textContent = "正在读取键位表（只读，8 个页面）…";
+    $("keymap-details").hidden = true;
+    try {
+      const report = await requestJSON("/api/keymap?node=" + encodeURIComponent(state.snapshot.path));
+      let summary = `配置档 ${report.profile} · 128 个槽位`;
+      if (report.defaultAvailable) {
+        summary += report.matchesXL98Default
+          ? " · 与 XL98 固件 0x0113 的出厂默认矩阵一致。"
+          : ` · 与出厂默认矩阵有 ${report.changedCount} 个槽位不同。`;
+      } else {
+        summary += " · 此型号/固件没有内嵌默认矩阵，仅显示原始数据。";
+      }
+      $("keymap-summary").textContent = summary;
+      $("keymap-grid").innerHTML = (report.entries || []).map((entry) =>
+        `<span class="key-slot${entry.changed ? " changed" : ""}" title="${entry.changed ? "默认 " + escapeHTML(entry.defaultHex) + " → 当前 " + escapeHTML(entry.hex) : "当前 " + escapeHTML(entry.hex)}">#${entry.index} ${escapeHTML(entry.hex)}</span>`
+      ).join("");
+      $("keymap-details").hidden = false;
+    } catch (error) {
+      $("keymap-summary").textContent = "键位表读取失败：" + error.message;
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -247,6 +283,7 @@
   });
   $("download-json").addEventListener("click", currentExport);
   $("copy-json").addEventListener("click", copyExport);
+  $("read-keymap").addEventListener("click", loadKeymap);
 
   async function setMainBrightness(value) {
     if (!state.writeEnabled || !state.snapshot || state.writeBusy) return;

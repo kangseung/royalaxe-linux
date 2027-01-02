@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.2.0 只读 + 已验证亮度写入预览**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.3.0 只读 + 已验证亮度写入预览**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -20,6 +20,7 @@
 | 发现 ROYALAXE 的 vendor HID 配置接口 | 已实现 |
 | 只读：固件、电量、回报率、配置档、键盘选项 | 已实现；**2027-01-02 在 XL98 USB / 固件 0x0113 上 8/8 成功，连续 5 次一致** |
 | 只读：主灯、侧灯当前模式 / 速度 / 亮度 / 颜色 | 已实现；同一 XL98 实机读取成功 |
+| 只读：键位表（8 页、512 字节、128 个 4 字节槽位） | 已实现；XL98 USB / 0x0113 真机读取，和出厂默认矩阵一致 |
 | 主灯亮度写入（仅 XL98 / 固件 0x0113） | **已实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
 | Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举，并已用它完成 XL98 真机验证；不是正式发布目标 |
@@ -79,11 +80,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=0.2.0
-make linux-arm64 VERSION=0.2.0
+make linux-amd64 VERSION=0.3.0
+make linux-arm64 VERSION=0.3.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.2.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.3.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
@@ -154,6 +155,21 @@ byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回�
 不会自动重试，也不会扩大成批量写入。其他型号、固件、侧灯、速度、模式、RGB、改键、
 宏、屏幕和刷机仍然只读或未实现。
 
+## 只读键位表
+
+```bash
+./royalaxe keymap --json
+```
+
+该命令先读取配置档，然后发送 `GET_KEYMATRIX 0x89` 的 page 0–7。每页 64 字节，并且
+**回应不包含命令回显**：程序在每一页前先发送 `GET_REV`，直到读到的 64 字节不再等于
+该标记才接受为当前页。8 页共 512 字节，按 4 字节切成 128 个槽位；在已连接的 XL98 /
+固件 0x0113 / profile 0 上，结果与官方前端的默认矩阵逐字节一致。该功能是只读的；
+键位表写入仍未实现，也没有硬件测试。
+
+仪表盘里有“读取键位表”按钮；它会显示与默认矩阵的差异数量，并可在折叠区域查看全部
+128 个槽位。
+
 ## 项目结构
 
 ```text
@@ -161,7 +177,8 @@ cmd/royalaxe/            命令行入口：devices / probe / set-brightness / se
 internal/devices/        型号 ID、PID 与显示名的可公开事实表
 internal/protocol/       64 字节帧、校验和、Feature Report 会话
 internal/hidraw/         Linux hidraw ioctl 与 HID report descriptor 解析
-internal/probe/          八个只读查询与应答解码（没有 SET）
+internal/probe/          八个只读查询与应答解码
+internal/keymap/         8 页键位表读取、GET_REV 标记与默认矩阵比较
 internal/control/        唯一已验证写入：XL98 主灯亮度帧、门控与回读
 internal/web/            嵌入二进制的本地网页仪表盘
 contrib/99-royalaxe.rules  hidraw udev 权限规则

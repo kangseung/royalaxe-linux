@@ -122,6 +122,21 @@
           </div>
           <div id="options-panel" class="options-panel"></div>
 
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow">05 — 键位表</div>
+              <h3>按键映射</h3>
+            </div>
+            <button id="read-keymap" class="ghost-button" type="button">读取键位表</button>
+          </div>
+          <section class="keymap-panel">
+            <p id="keymap-summary" class="muted small">只读：读取 8 个 64 字节页面，并与已知 XL98 默认矩阵比较。</p>
+            <details id="keymap-details" hidden>
+              <summary>查看 128 个 4 字节槽位</summary>
+              <div id="keymap-grid" class="keymap-grid"></div>
+            </details>
+          </section>
+
           <section id="issues-panel" class="issues-panel" hidden>
             <h3>部分只读查询未通过</h3>
             <p class="muted">这不代表键盘损坏。型号固件的应答格式可能不同，请保存 JSON 以帮助完善协议。</p>

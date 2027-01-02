@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — read-only XL98 keymap
+
+- Added an eight-page `GET_KEYMATRIX 0x89` reader. Because its 64-byte replies do
+  not echo the command, every page is preceded by a GET_REV marker and accepted
+  only after the reply differs from that marker.
+- Added `royalaxe keymap --json`, `/api/keymap`, and a dashboard “读取键位表”
+  action. The report has 128 four-byte slots, changed-slot indices, and a
+  comparison against the embedded XL98 firmware 0x0113 default matrix.
+- Real XL98 USB capture: all 8 pages, 512 bytes, matched the official
+  `defaultMatrix_yc500_xl98_soc` byte-for-byte. No keymap write is implemented.
+- Added a sanitized keymap capture, a replay test, and an API validation.
+
 ## 0.2.0 — XL98 validation and gated main-light brightness
 
 - First real-hardware validation: ROYALAXE XL98 over USB (`0x3151:0x4015`,

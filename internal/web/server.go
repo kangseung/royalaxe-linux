@@ -15,6 +15,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/control"
 	"github.com/kangseung/royalaxe-linux/internal/devices"
 	"github.com/kangseung/royalaxe-linux/internal/hidraw"
+	"github.com/kangseung/royalaxe-linux/internal/keymap"
 	"github.com/kangseung/royalaxe-linux/internal/probe"
 )
 
@@ -51,6 +52,7 @@ func NewWithOptions(version string, opts Options) http.Handler {
 	h.mux.HandleFunc("/api/info", h.info)
 	h.mux.HandleFunc("/api/devices", h.listDevices)
 	h.mux.HandleFunc("/api/snapshot", h.snapshot)
+	h.mux.HandleFunc("/api/keymap", h.keymapReport)
 	h.mux.HandleFunc("/api/light/brightness", h.setBrightness)
 	h.mux.HandleFunc("/api/healthz", h.health)
 	return noCache(h.mux)
@@ -205,6 +207,60 @@ func (h *Handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	snap.DeviceName = hit.Name
 	control.AddCapabilities(&snap)
 	writeJSON(w, http.StatusOK, snap)
+}
+
+func (h *Handler) keymapReport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	node := r.URL.Query().Get("node")
+	if node == "" || len(node) > 2048 || strings.ContainsRune(node, 0) {
+		writeError(w, http.StatusBadRequest, "node must be the device path returned by /api/devices")
+		return
+	}
+	views, err := listDeviceViews()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var hit *DeviceView
+	for i := range views {
+		if views[i].Node == node {
+			hit = &views[i]
+			break
+		}
+	}
+	if hit == nil {
+		writeError(w, http.StatusNotFound, "device is not a current ROYALAXE configuration interface")
+		return
+	}
+	h.probeMu.Lock()
+	defer h.probeMu.Unlock()
+	dev, err := hidraw.Open(hit.Node)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	defer dev.Close()
+	snap := probe.ReadSnapshot(dev)
+	profile, modelID := 0, 0
+	if snap.Profile != nil {
+		profile = *snap.Profile
+	}
+	if snap.ModelID != nil {
+		modelID = *snap.ModelID
+	}
+	var firmware uint16
+	if snap.Firmware != nil {
+		firmware = *snap.Firmware
+	}
+	matrix, err := keymap.ReadMatrix(dev, profile)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, keymap.BuildReport(matrix, profile, modelID, firmware))
 }
 
 // setBrightness is the only mutating endpoint. It accepts exactly one
