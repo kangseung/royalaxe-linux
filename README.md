@@ -1,8 +1,9 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.2.0：经 XL98 真机验证的范围受限 Linux 客户端**：
-不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
-本机回环地址提供一个网页仪表盘。
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.3.0：经 XL98
+真机验证的范围受限 Linux 客户端**：不依赖 Wine 或官方 Electron 外壳，通过 Linux
+`hidraw` 直接读取键盘状态、写入已验证的灯效，并把用户自备的官方 Windows HUB
+屏幕素材库上传到键盘；本机回环地址提供带动态预览的网页仪表盘。
 
 > [!IMPORTANT]
 > 这是社区自制的互操作性项目，与 ROYALAXE / 御斧、荣源没有任何关联。
@@ -25,7 +26,10 @@ Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 | 发现 ROYALAXE 的 vendor HID 配置接口 | 已实现 |
 | 只读：固件、电量、回报率、配置档、键盘选项 | 已实现；**2027-01-02 在 XL98 USB / 固件 0x0113 上 8/8 成功，连续 5 次一致** |
 | 只读：主灯、侧灯当前模式 / 速度 / 亮度 / 颜色 | 已实现；同一 XL98 实机读取成功 |
-| 只读：`GET_OLEDEFFECT 0xAB` 屏幕效果（当前 USER / 用户素材） | 已实机读取；不是动画素材内容，屏幕素材上传/编辑未实现 |
+| 只读：`GET_OLEDEFFECT 0xAB` 屏幕效果（当前 USER / 用户素材） | 已实机读取；`GET_SCREENVERSION 0xAD` 在 XL98 上返回 `0x0107` |
+| 官方屏幕素材库（用户自备 `PresetScrWork.scr`） | **已实现**：解析 65×7 RGB 帧、56 个预设 / 967 帧、动态缩略预览、CLI/网页导入；不复制或分发原厂素材 |
+| 屏幕预设上传（仅 XL98 / 固件 0x0113 / screen 0x0107） | **Linux CLI 与 Web API 已真机上传 BK（4 帧 / 100 块）；与官方 HUB 的 BK、CubeyStare 抓包逐字节一致**；协议没有像素回读 |
+| “动画显示”切换（USER ↔ 时钟） | **已实机发送 `SET_OLEDEFFECT 0x2B`，时钟模式另发 `SET_OLEDCLOCK 0x28`；`66 ↔ 64` 已回读确认** |
 | 只读：键位表（8 页、512 字节、128 个 4 字节槽位） | 已实现；XL98 USB / 0x0113 真机读取，和出厂默认矩阵一致 |
 | 主灯、侧灯亮度写入（仅 XL98 / 固件 0x0113） | **两灯均实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
 | 主灯、侧灯速度写入（仅 XL98 / 固件 0x0113） | **主灯 2→3→2；侧灯常亮 0→3→0 与呼吸 2→3**；默认关闭 |
@@ -34,18 +38,19 @@ Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 | 侧灯常亮颜色（仅 XL98 / 固件 0x0113） | **已实机切到 `#0000FF` 并恢复原 `#FAFFFA`**；默认关闭 |
 | 侧灯呼吸模式 + 颜色（仅 XL98 / 固件 0x0113） | **已实机切到呼吸蓝色并恢复常亮**；仅开放已验证的固定 speed 2 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
-| Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举，并已用它完成 XL98 真机验证；不是正式发布目标 |
+| Windows 开发探针（可选） | 同一 CLI 的 SetupAPI/HID 后端；已用它完成 XL98 的灯光与屏幕真机验证；不是正式发布目标 |
 | 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
-| 屏幕素材上传 / 编辑、其他灯效模式 / RGB、改键、宏、刷新率 | **尚未实现**，也没有发送这些 SET 的代码路径 |
-| 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，也不在本次只读里程碑内 |
+| 自定义画板、文字、橡皮擦、加减帧、我的作品、其他灯效模式 / RGB、改键、宏、刷新率 | **尚未实现** |
+| 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，不在当前验证范围 |
 
 现已读取到实物 **ROYALAXE XL98** 的 64 字节 Feature Report 应答：USB
 `0x3151:0x4015`，型号 ID `932`，固件 `0x0113`。连续五次 `probe` 的 8 个基础 GET
 全部成功且解码一致，并额外验证了可选的 `GET_OLEDEFFECT 0xAB`；
 详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
 Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75 和
-2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启实验写入之后，才会发送
-主灯或侧灯亮度、主灯或侧灯速度、主灯常亮/呼吸颜色和侧灯常亮/呼吸颜色 SET（均已在 XL98 / 固件 0x0113 上验证）。
+2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启写入之后，才会发送已验证的
+灯光 SET、屏幕素材块或屏幕模式 SET。屏幕上传已在 XL98 / 固件 0x0113 / screen
+0x0107 上用本仓库的 Windows 构建完成，Linux 主机上的实体连接仍待验证。
 它不是完整替代品。
 
 ## 为什么重写而不是把 Mac 版搬过来
@@ -84,8 +89,18 @@ sudo udevadm trigger --subsystem-match=hidraw
 ./royalaxe serve
 # 不想自动开浏览器：
 ./royalaxe serve --no-open
-# 只有已验证的 XL98 / 固件 0x0113 才可显式开启主灯/侧灯亮度写入：
+# 只有已验证的 XL98 / 固件 0x0113 才可显式开启灯光与屏幕写入：
 ./royalaxe serve --allow-experimental-writes
+
+# 5. 导入你自己从官方 Windows HUB 取得的 XL98 素材库（不会下载或打包素材）：
+./royalaxe screen import -from /path/to/Dev/kb/XL98/PresetScrWork.scr
+./royalaxe screen library
+
+# 6. 用 CLI 上传一个已确认的预设；需要 -confirm
+./royalaxe screen apply -name BK -confirm
+# 屏幕切到时钟后再切回已上传的 USER 动画：
+./royalaxe screen animation -off -confirm
+./royalaxe screen animation -on -confirm
 ```
 
 从源码构建和测试：
@@ -93,11 +108,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=1.2.0
-make linux-arm64 VERSION=1.2.0
+make linux-amd64 VERSION=1.3.0
+make linux-arm64 VERSION=1.3.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.2.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.3.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
@@ -108,8 +123,8 @@ make linux-arm64 VERSION=1.2.0
 
 如果你暂时没有 Linux 测试机，仓库里的同一个探针也可以在本机 Windows 上编译运行。
 默认只读，用来先验证 E75/XL98 的 GET 协议；只有加 `--allow-experimental-writes`
-或使用 `set-brightness -confirm` 才会写入已验证的 XL98 主灯/侧灯亮度。它不是最终发布
-目标，不会出现在 Linux 发布 tar.gz 里，也不会打开蓝牙。
+或使用带 `-confirm` 的已验证灯光/屏幕命令才会写入。它不是最终发布目标，不会出现在
+Linux 发布 tar.gz 里，也不会打开蓝牙。
 
 ```powershell
 go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
@@ -148,8 +163,9 @@ macOS 支持表的 `0x3151:0x401x` 不同。这个有线入口暂时列为实验
 
 每条命令是 64 字节 Feature Report payload，由内核加上 report ID 0；校验和放在
 byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回声等于命令码的
-应答。`probe` 与仪表盘的读取部分调用同一个只读函数。默认的 `serve` / `probe`
-没有 SET 代码路径、没有固件写入、没有设备重置、没有原始写接口。
+应答。`probe` 与仪表盘的读取部分调用同一个只读函数。默认的 `probe` 不会发送 SET；
+`serve` 的灯光/屏幕写路由在未传 `--allow-experimental-writes` 时一律拒绝。没有固件
+写入、没有设备重置、没有原始写接口。
 
 目前只开放 **XL98、固件 0x0113 的主灯/侧灯亮度、主灯/侧灯速度、主灯常亮/呼吸颜色和侧灯常亮/呼吸颜色**。在只读验证通过后，我用官方
 `HnG2.setLightSetting` / `setSLEDParam` 的相同布局各发出一条 BIT8 校验的
@@ -219,9 +235,49 @@ option 7、RGB `#0000FF`），静默回读确认后发送原状态帧
 ./royalaxe serve --allow-experimental-writes
 ```
 
-写入前会再次完整读取并检查 `GET_INFOR` + `GET_REV`；不匹配就拒绝。不知道结果时
-不会自动重试，也不会扩大成批量写入。其他型号、固件、未验证的灯效模式/RGB、改键、
-宏、屏幕和刷机仍然只读或未实现。
+写入前会再次完整读取并检查 `GET_INFOR` + `GET_REV`；不匹配就拒绝。屏幕写入还检查
+`GET_SCREENVERSION` 必须是 `0x0107`。不知道结果时不会自动重试，也不会扩大成批量
+写入。其他型号、固件、未验证的灯效模式/RGB、改键、宏、自定义画板/我的作品与刷机
+仍然只读或未实现。
+
+## 屏幕素材库与屏幕写入
+
+官方 Windows HUB 的 XL98 预设素材在
+`Dev/kb/XL98/PresetScrWork.scr`（约 1.7 MiB）。原厂素材仍受其原有许可约束，
+**不随本仓库或发布包分发**。Linux 用户从自己的官方 HUB 安装里导入：
+
+```bash
+./royalaxe screen import -from /path/to/Dev/kb/XL98/PresetScrWork.scr
+./royalaxe screen library
+./royalaxe screen apply -name BK -confirm
+```
+
+`screen import` 会先完整解析验证，再原子写入本机默认路径
+`$XDG_CONFIG_HOME/royalaxe/screen/PresetScrWork.scr`（未设 XDG 时为
+`~/.config/...`；Windows 为 `%APPDATA%\royalaxe\screen\...`）。网页仪表盘里的
+“导入 PresetScrWork.scr…” 做同一件事；也可用 `-screen-library <path>` /
+`serve -screen-library <path>` 指向自己的文件。
+
+当前解析与上传范围：
+
+- 官方 v1.0.5 文件有 **56 个预设 / 967 帧**，全部为 **65×7、100 ms/帧** 的
+  RGBX（第 4 字节丢弃）帧；`screen library` 与仪表盘显示名称、帧数和动态缩略预览。
+- 上传前发送 `GET_SCREENVERSION 0xAD`，必须读到 **0x0107**；还要求
+  `GET_INFOR` 为 XL98、`GET_REV` 为 0x0113。其它组合拒绝。
+- 先用 `GET_SCREEN_24BITDATA 0xA9` 轮询到官方式 `A9 01` 握手，再按帧发送
+  `SET_SCREEN_24BITDATA 0x29` 的 25 个块（24×56 + 21 字节）。文件/缩略图是
+  行主序，**上传线序是列主序**（逐列自上而下），与官方 HUB 抓包逐字节一致。
+- 每帧头带帧数、100 ms 帧延时、块编号和长度，BIT7 校验；首帧前先等 110 ms，
+  块间 10 ms，结束后静默 3 秒再读回状态。不自动重试失败的块。
+- “动画显示”开关：`-on` 发 `SET_OLEDEFFECT 0x2B`（mode 0x42/USER）；
+  `-off` 发 0x2B（mode 0x40/LedClock），30 ms 后发 `SET_OLEDCLOCK 0x28`
+  的年（大端）、月、日、时、分、秒。实机回读 66 ↔ 64 成功。
+
+**验证边界**：官方 HUB 的 BK（4 帧/100 块）与 CubeyStare（27 帧/675 块）
+抓包逐字节复现；Linux CLI/Web 也在 XL98 上实际上传 BK，`readyPolls=4`、
+`blocks=100`，随后回读 `OLEDEFFECT` 仍为 USER。协议没有屏幕像素回读，因此
+“成功”指握手、帧块发送、等待与模式回读通过，**不是逐像素回读或屏幕拍照验证**。
+Windows HUB 的“自定义”画板、文字/橡皮擦、加/减帧、“我的作品”及素材编辑仍未复现。
 
 ## 只读键位表
 
@@ -241,13 +297,14 @@ option 7、RGB `#0000FF`），静默回读确认后发送原状态帧
 ## 项目结构
 
 ```text
-cmd/royalaxe/            命令行入口：devices / probe / set-brightness / set-speed / keymap / serve
+cmd/royalaxe/            命令行入口：devices / probe / set-* / keymap / screen / serve
 internal/devices/        型号 ID、PID 与显示名的可公开事实表
 internal/protocol/       64 字节帧、校验和、Feature Report 会话
 internal/hidraw/         Linux hidraw ioctl 与 HID report descriptor 解析
 internal/probe/          基础只读查询、屏幕效果解码与应答解码
 internal/keymap/         8 页键位表读取、GET_REV 标记与默认矩阵比较
 internal/control/        已验证写入：XL98 亮度、速度、主灯/侧灯模式颜色帧
+internal/screen/         PresetScrWork.scr 解析、列主序上传帧、USER/时钟模式
 internal/web/            嵌入二进制的本地网页仪表盘
 contrib/99-royalaxe.rules  hidraw udev 权限规则
 docs/                    静态分析、协议、支持列表与安全说明

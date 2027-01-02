@@ -236,12 +236,48 @@ Windows HUB 的亮度滑块把 0 标为“关闭”。按同一帧布局把 byte
 `internal/probe/testdata/xl98-usb-0x0113.json`，由
 `TestReadSnapshotRealXL98Capture` 重放；它不包含设备路径、实例 ID 或序列号。
 
+### 屏幕素材库：官方抓包与实机上传（2027-01-03）
+
+在同一个 XL98 / USB / 固件 0x0113 / screen 0x0107 上完成：
+
+- 用本机正在运行的官方 Windows HUB v1.0.5 打开“屏幕”页，在进程内只读记录
+  `HidD_SetFeature` / `HidD_GetFeature` 的缓冲区；不修改官方程序文件。
+- 在“预设动画”的 BK 三点菜单点“应用”：捕获 4 次 A9 就绪轮询（前三次回声
+  `A9 00...`，第 4 次 `A9 01...`）和 **4 帧 × 25 = 100 个** `0x29` 块。
+- 在 CubeyStare 点“应用”：捕获 4 次 A9 与 **27 帧 × 25 = 675 个** `0x29` 块。
+- 官方抓包与 `internal/screen` 从用户提供的 `PresetScrWork.scr` 生成的 64 字节
+  payload 逐字节相同；两个流各自的 SHA-256 记录在
+  [docs/evidence/xl98-screen-upload-2027-01-03.json](evidence/xl98-screen-upload-2027-01-03.json)。
+- 抓包发现官方界面的行主序缩略图在通过 `0x29` 上传时被按**列主序**发送；以两次
+  独立预设（BK、CubeyStare）的 967 帧像素比对确认，不能靠行主序猜。
+- 切“动画显示”关：捕获 `2B 40 04 04 00 B4 B4 B4 70 ...`，30 ms 后
+  `28 ... D7 07 EB 01 03 00 1E 0E 00 ...`（本机时间 2027-01-03 00:30:14），
+  再切回开捕获 `2B 42 04 04 00 B4 B4 B4 6E ...`。之后通过 `GET_OLEDEFFECT`
+  回读 mode 64，再回读 mode 66。
+- 以同一套 Go 代码的 Windows HID 构建运行正式 `royalaxe screen apply -name BK -confirm`：
+  `screenVersion=0x0107`，`upload={frames:4, blocks:100, bytes:5460, readyPolls:4}`，
+  `animationMode=true`，随后 `oledEffect={mode:66,modeName:"USER",value:4,option:0,rgb:"#000054"}`，
+  `errors=[]`。网页 `/api/screen/apply` 也实机返回了同样的 `readyPolls=4 / blocks=100`。
+- `royalaxe screen animation -off -confirm` 与 Web API 实机回读 mode 64；
+  再 `-on -confirm` 回读 mode 66。过程没有断开或提权；屏幕写入只在这些显式确认的
+  调用里发送，默认 `probe` 和未开启 writes 的网页仍只读。
+
+写入完成后，本机屏幕效果处于 **USER（mode 66），已上传内容为 BK（4 帧）**。
+注意这不是“已恢复原画面”：最初打开的 USER 动画内容未知，官方 HUB 也没有给出
+内容 ID；开发过程中已用 BK/CubeyStare 覆盖了原来未知的用户动画。灯效没有被这些
+写入修改。
+
+**没有做像素回读**：`GET_OLEDEFFECT` 只返回效果类型，A9 只返回就绪，协议里没有
+已验证的读回当前动画帧的路径。因此上述验证能证明握手、数据块发送、静默和模式
+回读，以及抓包字节级一致；不能证明 65×7 像素在实体屏幕上逐点显示正确。自定义画板、
+文字、橡皮擦、加减帧、“我的作品”等 Windows 编辑器仍未复现。
+
 ### 尚未验证
 
 - E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
 - 2.4G 接收器、蓝牙；
 - `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
 - 已列出的亮度/速度/模式颜色之外的灯效模式/RGB 写入、键位表写入、改键、宏、
-  磁轴/摇杆、屏幕内容、固件升级；
+  磁轴/摇杆、自定义屏幕画板、“我的作品”等屏幕编辑内容、固件升级；
 - Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
   `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

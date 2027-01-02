@@ -49,7 +49,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Build optional Windows read-only probe
+      - name: Build optional Windows probe (shared CLI)
         shell: bash
         run: |
           set -eu

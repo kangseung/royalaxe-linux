@@ -1,0 +1,99 @@
+{
+  "schema": "royalaxe/screen-capture/v1",
+  "date": "2027-01-03",
+  "device": {
+    "name": "ROYALAXE XL98",
+    "usb": "3151:4015",
+    "modelId": 932,
+    "firmware": "0x0113",
+    "screenVersion": "0x0107"
+  },
+  "source": {
+    "vendorApp": "ROYALAXE HUB v1.0.5 (official Windows app)",
+    "library": "Dev/kb/XL98/PresetScrWork.scr",
+    "libraryRedistributed": false,
+    "libraryTotalsFromLocalCopy": {
+      "animations": 56,
+      "frames": 967,
+      "width": 65,
+      "height": 7,
+      "frameDelayMs": 100
+    },
+    "capture": "HidD_SetFeature / HidD_GetFeature buffers read in the running HUB process; report ID stripped; only protocol facts are stored here"
+  },
+  "capturedPresetStreams": [
+    {
+      "name": "BK",
+      "frames": 4,
+      "a9Requests": 4,
+      "a9ReadyResponses": 1,
+      "blocks29": 100,
+      "sequenceSha256": "99dde7b683457a1aebcce845ced53933473060dcca9d96dae1dddddbee1895bd",
+      "sha256Covers": "the four 64-byte A9 requests followed by all 100 64-byte 0x29 payloads, report ID removed",
+      "generatedByInternalScreenByteForByte": true,
+      "note": "The first three A9 reads were request echoes (status byte 0); the fourth returned A9 01. Last 0x29 block length was 21 bytes."
+    },
+    {
+      "name": "CubeyStare",
+      "frames": 27,
+      "a9Requests": 4,
+      "a9ReadyResponses": 1,
+      "blocks29": 675,
+      "sequenceSha256": "8bc3cb3073a65f543f18cc85a538a0cae457e786b73d3d0fbda834f12135ad52",
+      "sha256Covers": "the four 64-byte A9 requests followed by all 675 64-byte 0x29 payloads, report ID removed",
+      "generatedByInternalScreenByteForByte": true
+    }
+  ],
+  "modeSwitchCapture": {
+    "animationOff": [
+      "2b40040400b4b4b470",
+      "28000000000000d707eb0103001e0e00"
+    ],
+    "animationOffNote": "0x2B mode 0x40 followed 30 ms later by 0x28 with 2027-01-03 00:30:14 local time (year bytes 07 EB are big-endian)",
+    "animationOn": "2b42040400b4b4b46e",
+    "readbackAfterOff": 64,
+    "readbackAfterOn": 66
+  },
+  "linuxBuildRealDevice": {
+    "transport": "Windows HID backend (same Go ScreenBlock/UploadAnimation code as the Linux build)",
+    "command": "royalaxe screen apply -name BK -confirm",
+    "screenVersion": "0x0107",
+    "upload": {
+      "frames": 4,
+      "blocks": 100,
+      "bytes": 5460,
+      "readyPolls": 4
+    },
+    "animationMode": true,
+    "readback": {
+      "mode": 66,
+      "modeName": "USER",
+      "value": 4,
+      "option": 0,
+      "rgb": "#000054"
+    },
+    "errors": [],
+    "laterRepeatReadyPolls": 7,
+    "repeatNote": "A later API re-apply of the same BK preset returned readyPolls=7 and still succeeded; poll count is timing dependent."
+  },
+  "webApiRealDevice": {
+    "endpoint": "/api/screen/apply",
+    "status": 200,
+    "upload": {
+      "frames": 4,
+      "blocks": 100,
+      "bytes": 5460,
+      "readyPolls": 4
+    },
+    "animationToggle": {
+      "onToOffReadback": 64,
+      "offToOnReadback": 66
+    }
+  },
+  "verificationLimits": [
+    "There is no validated screen-pixel readback in this protocol.",
+    "The test proves A9 ready handshake, all frame-block transmissions, mode readbacks, and byte-for-byte agreement with official captures; it does not prove every physical pixel.",
+    "No Linux-host physical HID test was performed; the running build used the shared Go protocol code with the Windows HID backend.",
+    "The original unknown user animation was replaced during testing and was not recoverable; final uploaded content was set back to BK."
+  ]
+}

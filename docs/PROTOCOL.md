@@ -165,8 +165,8 @@ CLI `set-speed -target side` 与 `/api/light/speed {"target":"side"}` 均可用�
 
 这条写入在实现上被硬门控为 `ModelID == 932 && Firmware == 0x0113`，默认关闭：
 CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确认请求头。
-其他灯光字段、其他型号/固件、改键、宏、屏幕和刷机都没有实现；官方前端里虽然能看到
-这些代码结构，但不等于已验证。
+其他灯光字段、其他型号/固件、改键、宏和刷机都没有实现；官方前端里虽然能看到
+这些代码结构，但不等于已验证。屏幕素材库与模式切换已按第 6、7 节单独验证。
 
 ## 5. 证据和限制
 
@@ -187,11 +187,40 @@ CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确
 如果真实设备的某个 GET 结果不符合上表，请保存 `probe --json` 的原始十六进制
 应答并在 issue 中说明型号与连接方式，不要先尝试写入。
 
-## 6. 屏幕效果只读：`GET_OLEDEFFECT 0xAB`
+## 6. 屏幕效果与屏幕版本（只读）
 
-XL98 的 YC500ROYALAXECommon 还实现了 `GET_OLEDEFFECT 0xAB`。本仓库 `probe`
-将它作为可选只读查询加入 `oledEffect` 字段（若设备不回声不会让普通 probe 失败）。
-2027-01-02 的实机响应为 `ab 42 02 04 00 00 00 54 ...`：
-mode=66（`USER`，用户素材）、rawSpeed=2、value=4、option=0、RGB `#000054`。
-这表示当前**屏幕效果类型**，不是动画帧，不含素材内容。屏幕素材读写和 Windows 的
-GIF/TFT 上传协议尚未验证，详见 [SCREEN_EFFECT.md](SCREEN_EFFECT.md)。
+`GET_OLEDEFFECT 0xAB` 已在 XL98 上实机读取，`probe` 将它作为可选只读查询加入
+`oledEffect` 字段。2027-01-02 的响应 `ab 42 02 04 00 00 00 54 ...` 解为 mode=66
+（`USER`，用户素材）、rawSpeed=2、value=4、option=0、RGB `#000054`。它只表示
+**屏幕效果类型**，不含动画帧。
+
+`GET_SCREENVERSION 0xAD` 的请求是 `ad 00 00 00 00 00 00 52 ...`（BIT7 校验），
+应答 64 字节 payload 的 byte 1..2 小端为屏幕版本。XL98 / 固件 0x0113 上实读
+`ad 07 01 ...` → **0x0107**。读取代码在 `internal/screen.ReadVersion`。
+
+## 7. 屏幕素材库与写入（XL98 / 固件 0x0113 / screen 0x0107）
+
+官方 HUB 的 `Dev/kb/XL98/PresetScrWork.scr` 由用户提供。2027-01-03 的解析与抓包
+确认：文件 56 个预设、967 帧、65×7、100 ms；每条记录是 24 字节头（magic
+`0x66668888`、宽高、帧数、帧延时、名称字节数）、UTF-16LE 名称、RGBX 行主序帧。
+仓库不复制原厂文件；完整格式见 [SCREEN_EFFECT.md](SCREEN_EFFECT.md)。
+
+写入顺序（均已在 XL98 实机或官方抓包中核对）：
+
+1. `GET_SCREEN_24BITDATA 0xA9`：64 字节 `A9 00 <帧数> <延时> <长度LE16> 00 <BIT7>
+   00 00 41 07 ...`，其中长度=65×7×3=1365；每轮发送前后各等 125 ms，最多 20 轮，
+   只接受 `A9 01` 作为就绪应答。整帧数据仅 1365 字节，不含原厂素材。
+2. 逐帧发送 25 个 `SET_SCREEN_24BITDATA 0x29` 块：前 24 块各 56 字节，最后 21 字节；
+   `29 <帧序号0起> <帧数> <延时> <块号0起> 00 <块长> <BIT7> <数据>`，块间隔 10 ms。
+   数据在线上是**列主序**（文件/缩略图是行主序）；每帧开始前等 110 ms。
+   官方抓包 BK（4 帧、100 块）与 CubeyStare（27 帧、675 块）和本实现逐字节一致。
+3. 动画模式切换用 9 字节 `SET_OLEDEFFECT 0x2B`（**BIT8 校验在 byte 8**）：
+   `2B 42 04 04 00 B4 B4 B4 6E` = USER 动画开；`2B 40 ... 70` = LedClock。
+   时钟模式在 30 ms 后发 `SET_OLEDCLOCK 0x28`：byte 8 起是本机时间
+   `年高 年低 月 日 时 分 秒 00`，byte 7 为 BIT7 校验（0xD7）。
+
+安全门：只有 `GET_INFOR` 型号 932、`GET_REV` 0x0113、`GET_SCREENVERSION`
+0x0107 并通过写前完整 GET 才发送；CLI 要求 `-confirm`，网页要求
+`--allow-experimental-writes` 与确认头。没有像素回读证据；当前只凭 A9 握手、块发送、
+额外 3 秒静默和 `GET_OLEDEFFECT` 模式回读报告结果。详细限制见
+[SCREEN_EFFECT.md](SCREEN_EFFECT.md)。

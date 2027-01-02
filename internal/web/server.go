@@ -1,5 +1,6 @@
-// Package web serves the embedded dashboard and its local JSON API. Reads are
-// always available; the narrow, validated brightness writer is opt-in.
+// Package web serves the embedded dashboard and its local JSON API. Reads and
+// library import/preview are always available; validated light and screen
+// writers are opt-in and guarded per request.
 package web
 
 import (
@@ -30,22 +31,27 @@ type DeviceView struct {
 }
 
 type Handler struct {
-	version     string
-	mux         *http.ServeMux
-	probeMu     sync.Mutex
-	allowWrites bool
+	version       string
+	mux           *http.ServeMux
+	probeMu       sync.Mutex
+	allowWrites   bool
+	screenLibrary string
 }
 
 type Options struct {
-	// AllowWrites enables only the individually validated main-light
-	// brightness operation; probe and snapshots send no SET commands.
+	// AllowWrites enables the individually validated light and screen write
+	// routes; reads and device probes never send a SET command.
 	AllowWrites bool
+	// ScreenLibrary optionally overrides the per-user PresetScrWork.scr path
+	// used by the screen library and apply endpoints. The file remains user
+	// supplied and is never embedded or downloaded by the server.
+	ScreenLibrary string
 }
 
 func New(version string) http.Handler { return NewWithOptions(version, Options{}) }
 
 func NewWithOptions(version string, opts Options) http.Handler {
-	h := &Handler{version: version, mux: http.NewServeMux(), allowWrites: opts.AllowWrites}
+	h := &Handler{version: version, mux: http.NewServeMux(), allowWrites: opts.AllowWrites, screenLibrary: opts.ScreenLibrary}
 	sub, _ := fs.Sub(assets, "assets")
 	h.mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(sub))))
 	h.mux.HandleFunc("/", h.index)
@@ -59,6 +65,10 @@ func NewWithOptions(version string, opts Options) http.Handler {
 	h.mux.HandleFunc("/api/light/breath", h.setBreath)
 	h.mux.HandleFunc("/api/light/side-solid", h.setSideSolid)
 	h.mux.HandleFunc("/api/light/side-breath", h.setSideBreath)
+	h.mux.HandleFunc("/api/screen/library", h.screenLibraryInfo)
+	h.mux.HandleFunc("/api/screen/import", h.screenImport)
+	h.mux.HandleFunc("/api/screen/apply", h.screenApply)
+	h.mux.HandleFunc("/api/screen/animation", h.screenAnimation)
 	h.mux.HandleFunc("/api/healthz", h.health)
 	return noCache(h.mux)
 }
@@ -104,11 +114,12 @@ func (h *Handler) info(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name":         "ROYALAXE Linux",
-		"version":      h.version,
-		"mode":         mode(h.allowWrites),
-		"writeEnabled": h.allowWrites,
-		"protocol":     protocolName(h.allowWrites),
+		"name":               "ROYALAXE Linux",
+		"version":            h.version,
+		"mode":               mode(h.allowWrites),
+		"writeEnabled":       h.allowWrites,
+		"screenWriteEnabled": h.allowWrites,
+		"protocol":           protocolName(h.allowWrites),
 	})
 }
 
@@ -121,7 +132,7 @@ func mode(writes bool) string {
 
 func protocolName(writes bool) string {
 	if writes {
-		return "feature-report/get+main-light-brightness"
+		return "feature-report/get+validated-light-and-screen-writes"
 	}
 	return "feature-report/get-only"
 }

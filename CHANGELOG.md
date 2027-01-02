@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.3.0 — XL98 screen preset library and validated screen upload
+
+- Added `internal/screen`: strict parser for the user-supplied official
+  `PresetScrWork.scr` (56 presets / 967 frames in the XL98 v1.0.5 file),
+  row-major preview frames, and the official **column-major** wire ordering.
+- Added `royalaxe screen library|import|version|apply|animation`. Import
+  validates first, atomically stores the file in the per-user config dir, and
+  never bundles/downloads vendor assets. Applying preset frames requires
+  `-confirm`; mode switching has its own `-on|-off -confirm`.
+- Matched the official Windows HUB v1.0.5 HID captures byte-for-byte for the
+  BK preset (4 frames / 100 blocks) and CubeyStare (27 frames / 675 blocks),
+  including A9 poll, 0x29 block checksum/header fields and the frame delay.
+- Added the verified `GET_SCREENVERSION 0xAD` (value 0x0107) and the
+  `SET_OLEDEFFECT 0x2B` + `SET_OLEDCLOCK 0x28` “动画显示” switch (USER mode
+  66 ↔ LedClock mode 64 plus local time). Positive/negative readbacks passed
+  on XL98 / firmware 0x0113.
+- Dashboard: dynamic canvas previews for the whole library, name filter,
+  `.scr` import button, per-preset Apply, USER/clock toggle, and status text.
+  Added `/api/screen/library`, `/api/screen/import`, `/api/screen/apply`,
+  `/api/screen/animation`; writes stay behind allow-writes + confirm header +
+  same-origin + validated model/firmware/screen-version gates.
+- Real XL98 validation (Windows HID backend built from the same Go code):
+  BK upload returned frames=4, blocks=100, bytes=5460, readyPolls=4, then
+  `oledEffect.mode=66` USER and `errors=[]`; mode toggle returned 64 → 66.
+  There is no pixel readback, so the result is handshake/wire-level, not a
+  per-pixel physical-display proof. Custom canvas/text/eraser/frame-edit and
+  “我的作品” UI remain unimplemented.
+
 ## 1.2.0 — read-only screen-effect discovery
 
 - Opened the official Windows HUB v1.0.5 “屏幕” page and documented its preset

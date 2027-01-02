@@ -2,7 +2,11 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const state = { devices: [], current: null, snapshot: null, devicesLoading: false, requestSeq: 0, writeEnabled: false, writeBusy: false };
+  const state = {
+    devices: [], current: null, snapshot: null, devicesLoading: false, requestSeq: 0,
+    writeEnabled: false, writeBusy: false, screenLibrary: null, screenLibraryLoaded: false,
+    screenLibraryLoading: false, screenBusy: false, screenRaf: 0, screenCards: [],
+  };
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -252,6 +256,249 @@
     return `选项 ${option}`;
   }
 
+  function decodeBase64Bytes(base64) {
+    const binary = atob(base64 || "");
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  }
+
+  function drawScreenFrame(card, frameIndex) {
+    const { anim, bytes, ctx, imageData } = card;
+    const pixels = anim.width * anim.height;
+    const frameBytes = pixels * 3;
+    const offset = (frameIndex % anim.frameCount) * frameBytes;
+    if (!bytes || bytes.length < offset + frameBytes || !ctx || !imageData) return;
+    const rgba = imageData.data;
+    for (let p = 0; p < pixels; p++) {
+      const s = offset + p * 3;
+      const d = p * 4;
+      rgba[d] = bytes[s];
+      rgba[d + 1] = bytes[s + 1];
+      rgba[d + 2] = bytes[s + 2];
+      rgba[d + 3] = 255;
+    }
+    ctx.putImageData(imageData, 0, 0);
+    card.frameIndex = frameIndex % anim.frameCount;
+  }
+
+  function stopScreenAnimation() {
+    if (state.screenRaf) cancelAnimationFrame(state.screenRaf);
+    state.screenRaf = 0;
+    state.screenCards = [];
+  }
+
+  function startScreenAnimation() {
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || state.screenCards.length === 0) return;
+    let previous = 0;
+    const tick = (now) => {
+      if (!previous) previous = now;
+      for (const card of state.screenCards) {
+        if (card.anim.frameCount <= 1 || card.element.hidden) continue;
+        const delay = Math.max(20, Number(card.anim.frameDelayMs) || 100);
+        if (now - card.lastDraw >= delay) {
+          const steps = Math.floor((now - card.lastDraw) / delay);
+          card.lastDraw += steps * delay;
+          drawScreenFrame(card, card.frameIndex + steps);
+        }
+      }
+      previous = now;
+      if (state.screenCards.length) state.screenRaf = requestAnimationFrame(tick);
+    };
+    state.screenRaf = requestAnimationFrame(tick);
+  }
+
+  function applyScreenFilter() {
+    const query = ($("screen-filter").value || "").trim().toLocaleLowerCase();
+    let visible = 0;
+    for (const card of state.screenCards) {
+      const match = !query || card.anim.name.toLocaleLowerCase().includes(query);
+      card.element.hidden = !match;
+      if (match) visible += 1;
+    }
+    const total = state.screenLibrary?.animations?.length || 0;
+    $("screen-library-meta").textContent = query ? `显示 ${visible} / ${total} 个预设` : `共 ${total} 个预设`;
+  }
+
+  function renderScreenLibrary() {
+    stopScreenAnimation();
+    const lib = state.screenLibrary;
+    const empty = $("screen-library-empty");
+    const ui = $("screen-library-ui");
+    const grid = $("screen-library-grid");
+    if (!lib || !lib.available || !Array.isArray(lib.animations)) {
+      empty.hidden = false;
+      ui.hidden = true;
+      grid.innerHTML = "";
+      $("screen-library-status").textContent = lib?.error || "未找到屏幕素材库。";
+      return;
+    }
+    empty.hidden = true;
+    ui.hidden = false;
+    const totalFrames = lib.animations.reduce((sum, a) => sum + a.frameCount, 0);
+    $("screen-library-status").textContent = `素材库：${lib.animationCount} 个预设，共 ${totalFrames} 帧 · ${lib.libraryPath}`;
+    grid.innerHTML = lib.animations.map((a) => {
+      return `<article class="screen-card" data-name="${escapeHTML(a.name)}">
+        <div class="screen-card-head">
+          <span class="screen-card-title" title="${escapeHTML(a.name)}">${escapeHTML(a.name)}</span>
+          <span class="screen-card-meta">${escapeHTML(a.frameCount)} 帧 · ${escapeHTML(a.frameDelayMs)} ms</span>
+        </div>
+        <canvas width="${a.width}" height="${a.height}" aria-label="${escapeHTML(a.name)} 动画预览"></canvas>
+        <div class="screen-card-foot">
+          <span>${a.width}×${a.height}</span>
+          <button class="ghost-button" type="button" data-screen-apply="${a.index}"${state.writeEnabled ? "" : " disabled title=\"只读模式不会发送屏幕写入\""}>${state.writeEnabled ? "应用" : "需写入模式"}</button>
+        </div>
+      </article>`;
+    }).join("");
+    const canvases = grid.querySelectorAll("canvas");
+    lib.animations.forEach((a, i) => {
+      const element = canvases[i].closest(".screen-card");
+      const ctx = canvases[i].getContext("2d");
+      const card = {
+        anim: a, bytes: decodeBase64Bytes(a.framesBase64), canvas: canvases[i], ctx,
+        imageData: ctx.createImageData(a.width, a.height), frameIndex: 0,
+        lastDraw: performance.now(), element,
+      };
+      drawScreenFrame(card, 0);
+      state.screenCards.push(card);
+    });
+    grid.querySelectorAll("[data-screen-apply]").forEach((button) => {
+      button.addEventListener("click", () => applyScreenPreset(Number(button.dataset.screenApply)));
+    });
+    $("screen-filter").value = "";
+    applyScreenFilter();
+    startScreenAnimation();
+  }
+
+  async function loadScreenLibrary(force = false) {
+    if (state.screenLibraryLoading) return;
+    if (state.screenLibraryLoaded && !force) return;
+    state.screenLibraryLoading = true;
+    if (!$("screen-library-ui") || $("screen-library-ui").hidden) {
+      $("screen-library-status").textContent = "正在读取素材库…";
+    }
+    try {
+      state.screenLibrary = await requestJSON("/api/screen/library");
+    } catch (error) {
+      state.screenLibrary = { available: false, error: "读取素材库失败：" + error.message };
+    } finally {
+      state.screenLibraryLoaded = true;
+      state.screenLibraryLoading = false;
+      renderScreenLibrary();
+    }
+  }
+
+  function renderScreenControls(snapshot) {
+    const effect = snapshot && snapshot.oledEffect;
+    const button = $("screen-animation-toggle");
+    if (!effect || !state.writeEnabled) {
+      button.hidden = true;
+      return;
+    }
+    button.hidden = false;
+    button.disabled = state.screenBusy;
+    if (effect.mode === 66) button.textContent = "切换为时钟显示";
+    else if (effect.mode === 64) button.textContent = "开启动画显示（USER）";
+    else button.textContent = "切到 USER 动画显示";
+  }
+
+  async function applyScreenPreset(index) {
+    if (!state.writeEnabled || !state.snapshot || state.screenBusy) return;
+    const animation = state.screenLibrary?.animations?.find((a) => a.index === index);
+    if (!animation) return;
+    const blocks = animation.frameCount * Math.ceil((animation.width * animation.height * 3) / 56);
+    const confirmed = window.confirm(
+      `即将把屏幕素材库中的「${animation.name}」上传到键盘：${animation.frameCount} 帧，共 ${blocks} 个 Feature Report。\n\n` +
+      "写入后会静默并回读屏幕状态；不会改灯效或键位。当前若不是 USER 动画显示，上传后还需手动开启动画显示。继续？"
+    );
+    if (!confirmed) return;
+    state.screenBusy = true;
+    const buttons = document.querySelectorAll("[data-screen-apply], #screen-animation-toggle");
+    buttons.forEach((button) => { button.disabled = true; });
+    try {
+      const response = await fetch("/api/screen/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
+        body: JSON.stringify({ node: state.snapshot.path, index }),
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `写入失败（HTTP ${response.status}）`);
+      state.snapshot = payload.snapshot;
+      renderSnapshot(payload.snapshot);
+      showOnly("snapshot");
+      const note = payload.animationMode ? "已发送并等待稳定，当前为 USER 动画模式。" : "已上传；当前不是 USER 动画模式，点“开启动画显示（USER）”后再显示。";
+      toast(`已上传「${animation.name}」：${payload.upload.frames} 帧 / ${payload.upload.blocks} 块。${note}`);
+    } catch (error) {
+      toast("屏幕上传未确认：" + error.message);
+    } finally {
+      state.screenBusy = false;
+      buttons.forEach((button) => { button.disabled = false; });
+      if (state.snapshot) renderScreenControls(state.snapshot);
+    }
+  }
+
+  async function toggleScreenAnimation() {
+    if (!state.writeEnabled || !state.snapshot || !state.snapshot.oledEffect || state.screenBusy) return;
+    const effect = state.snapshot.oledEffect;
+    const on = effect.mode !== 66;
+    const prompt = on
+      ? `即将把屏幕切到 USER 动画显示（mode 66），显示已经上传的动画；不会重新上传帧。\n\n继续？`
+      : `即将把屏幕切到时钟显示（mode 64），并发送本机当前时间。\n\n继续？`;
+    if (!window.confirm(prompt)) return;
+    state.screenBusy = true;
+    const button = $("screen-animation-toggle");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/screen/animation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
+        body: JSON.stringify({ node: state.snapshot.path, on }),
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `屏幕模式切换失败（HTTP ${response.status}）`);
+      state.snapshot = payload;
+      renderSnapshot(payload);
+      showOnly("snapshot");
+      toast(on ? "屏幕已切到 USER 动画显示，并已回读确认。" : "屏幕已切到时钟显示并发送本地时间，已回读确认。");
+    } catch (error) {
+      toast("屏幕模式切换未确认：" + error.message);
+    } finally {
+      state.screenBusy = false;
+      if (state.snapshot) renderScreenControls(state.snapshot);
+    }
+  }
+
+  async function importScreenLibrary(file) {
+    if (!file || state.screenBusy) return;
+    state.screenBusy = true;
+    const button = $("screen-import-button");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/screen/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-Royalaxe-Import": "confirm" },
+        body: file,
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `导入失败（HTTP ${response.status}）`);
+      toast(`已导入 ${payload.animationCount} 个预设，共 ${payload.frameCount} 帧。`);
+      await loadScreenLibrary(true);
+    } catch (error) {
+      toast("素材库导入失败：" + error.message);
+    } finally {
+      state.screenBusy = false;
+      button.disabled = false;
+      $("screen-import-file").value = "";
+    }
+  }
+
   function renderSnapshot(snapshot) {
     const device = state.devices.find((d) => d.node === snapshot.path);
     renderDevices();
@@ -279,6 +526,7 @@
     } else {
       $("screen-summary").textContent = "未读取到屏幕效果；该 GET 是可选的只读查询。";
     }
+    renderScreenControls(snapshot);
 
     const options = snapshot.keyboardOptions;
     if (!options) {
@@ -334,6 +582,12 @@
   $("download-json").addEventListener("click", currentExport);
   $("copy-json").addEventListener("click", copyExport);
   $("read-keymap").addEventListener("click", loadKeymap);
+  $("screen-animation-toggle").addEventListener("click", toggleScreenAnimation);
+  $("screen-import-button").addEventListener("click", () => $("screen-import-file").click());
+  $("screen-import-file").addEventListener("change", (event) => {
+    importScreenLibrary(event.target.files && event.target.files[0]);
+  });
+  $("screen-filter").addEventListener("input", applyScreenFilter);
 
   async function setBrightness(target, value) {
     if (!state.writeEnabled || !state.snapshot || state.writeBusy) return;
@@ -563,16 +817,19 @@
   requestJSON("/api/info").then((info) => {
     $("app-version").textContent = "v" + info.version;
     state.writeEnabled = Boolean(info.writeEnabled);
-    $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 实验性写入" : "只读预览";
+    $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 已验证写入" : "只读预览";
     $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
     $("write-mode-note").textContent = state.writeEnabled
-      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 亮度、主灯/侧灯速度和模式颜色；改键、宏和其他写入未开放。"
-      : "默认只读；只有显式开启实验写入后，才会发送已验证的灯光 SET。";
+      ? "写入仅限已实机验证的 XL98 / 固件 0x0113：灯光亮度、速度、模式颜色，以及屏幕素材库上传与 USER/时钟显示切换；改键、宏和其他写入未开放。"
+      : "默认只读；不会发送灯光或屏幕 SET。屏幕素材库仍可导入和预览。";
     $("write-note").textContent = state.writeEnabled
-      ? "主灯/侧灯亮度与速度、主灯/侧灯常亮/呼吸颜色已实测；改键、宏、屏幕与刷机仍未开放。"
-      : "改键、宏、屏幕与刷机尚未开放。";
+      ? "灯光和屏幕素材库写入已实机验证；改键、宏、自定义画板与刷机仍未开放。"
+      : "默认只读；屏幕素材库可导入预览，改键、宏与刷机未开放。";
     document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
     if (state.snapshot) renderSnapshot(state.snapshot);
+    if (state.screenLibraryLoaded) renderScreenLibrary();
+    else loadScreenLibrary(false);
   }).catch(() => {});
+  loadScreenLibrary(false);
   refreshDevices(false);
 })();

@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "1.2.0"
+var version = "1.3.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -54,6 +54,8 @@ func main() {
 		err = runSetSideBreath(args)
 	case "keymap":
 		err = runKeymap(args)
+	case "screen":
+		err = runScreen(args)
 	case "serve":
 		err = runServe(args)
 	case "version", "--version", "-V":
@@ -72,7 +74,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `ROYALAXE Linux %s — read-only keyboard diagnostics
+	fmt.Fprintf(os.Stderr, `ROYALAXE Linux %s — ROYALAXE keyboard diagnostics and validated writes
 
 Usage:
   royalaxe devices [-json] [--all-hid]      List ROYALAXE configuration interfaces
@@ -90,11 +92,21 @@ Usage:
   royalaxe set-side-breath -color RRGGBB -confirm [-brightness 0..4] [-json]
                                                Validated side-light Breath (speed 2) color write
   royalaxe keymap [-device id] [-json]       Read the 512-byte XL98 keymap
+  royalaxe screen library [-library path] [-json]
+                                               List presets from a user-supplied PresetScrWork.scr
+  royalaxe screen import -from PresetScrWork.scr [-dest path]
+                                               Validate and import the official Windows HUB library
+  royalaxe screen version [-device id] [-json] Read GET_SCREENVERSION 0xAD (XL98: 0x0107)
+  royalaxe screen apply (-name BK | -index N) -confirm [-library path] [-device id] [-json]
+                                               Upload one validated XL98 screen animation
+  royalaxe screen animation (-on | -off) -confirm [-device id] [-json]
+                                               Switch between stored animation (USER) and clock mode
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
   royalaxe version
 
-This preview is GET-only. It never sends a configuration write command.
+The default read path sends only GETs. Screen writes require -confirm and the
+validated XL98 / firmware 0x0113 / screen 0x0107 device combination.
 `, version)
 }
 
@@ -646,7 +658,8 @@ func runServe(args []string) error {
 	addr := fs.String("addr", "127.0.0.1:8787", "loopback listen address")
 	noOpen := fs.Bool("no-open", false, "do not open the dashboard in a browser")
 	asJSON := fs.Bool("json", false, "print a JSON startup record")
-	allowWrites := fs.Bool("allow-experimental-writes", false, "enable the one validated main-light brightness write")
+	allowWrites := fs.Bool("allow-experimental-writes", false, "enable validated light and screen writes on XL98 firmware 0x0113")
+	screenLibrary := fs.String("screen-library", "", "path to user-supplied PresetScrWork.scr (default: per-user config path)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -667,17 +680,17 @@ func runServe(args []string) error {
 	defer ln.Close()
 	url := "http://" + ln.Addr().String() + "/"
 	if *asJSON {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": !*allowWrites, "writeEnabled": *allowWrites})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": !*allowWrites, "writeEnabled": *allowWrites, "screenLibrary": valueOr(*screenLibrary, "per-user default")})
 	} else {
 		if *allowWrites {
-			fmt.Printf("ROYALAXE Linux %s 仪表盘（只读 + 实验性主灯亮度写入）: %s\n", version, url)
+			fmt.Printf("ROYALAXE Linux %s 仪表盘（只读 + 已验证的灯光与屏幕写入）: %s\n", version, url)
 		} else {
 			fmt.Printf("ROYALAXE Linux %s 只读仪表盘: %s\n", version, url)
 		}
 		fmt.Println("按 Ctrl+C 退出。")
 	}
 	server := &http.Server{
-		Handler:           web.NewWithOptions(version, web.Options{AllowWrites: *allowWrites}),
+		Handler:           web.NewWithOptions(version, web.Options{AllowWrites: *allowWrites, ScreenLibrary: *screenLibrary}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	errCh := make(chan error, 1)

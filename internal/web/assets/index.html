@@ -117,12 +117,34 @@
           <div class="section-heading">
             <div>
               <div class="eyebrow">04 — 屏幕</div>
-              <h3>屏幕效果</h3>
+              <h3>屏幕素材库</h3>
             </div>
-            <span class="muted small">只读 GET_OLEDEFFECT 0xAB；屏幕素材上传/编辑尚未实现。</span>
+            <span class="muted small">官方 Windows HUB 的 <code>PresetScrWork.scr</code> 预设动画；素材文件由用户自行导入，不随本项目分发。</span>
           </div>
           <section class="screen-panel">
-            <p id="screen-summary" class="muted small">尚未读取屏幕效果。</p>
+            <div class="screen-toolbar">
+              <div class="screen-status-copy">
+                <p id="screen-summary" class="muted small">尚未读取屏幕效果。</p>
+                <p id="screen-library-status" class="muted small">正在读取素材库…</p>
+              </div>
+              <div class="screen-controls">
+                <button id="screen-animation-toggle" class="ghost-button" type="button" hidden></button>
+                <button id="screen-import-button" class="ghost-button" type="button">导入 PresetScrWork.scr…</button>
+                <input id="screen-import-file" type="file" accept=".scr,application/octet-stream" hidden>
+              </div>
+            </div>
+            <div id="screen-library-empty" class="screen-library-empty" hidden>
+              <strong>还没有屏幕素材库</strong>
+              <p>在官方 Windows HUB 安装目录中找到 <code>Dev/kb/XL98/PresetScrWork.scr</code>，然后点上面的“导入 PresetScrWork.scr…”。也可以在终端运行 <code>royalaxe screen import -from &lt;路径&gt;</code>。</p>
+              <p class="muted small">素材文件只写入本机素材库目录；本项目不复制、不下载、不打包原厂预设。</p>
+            </div>
+            <div id="screen-library-ui" hidden>
+              <div class="screen-library-toolbar">
+                <input id="screen-filter" type="search" placeholder="搜索预设名称…" aria-label="搜索屏幕预设" autocomplete="off">
+                <span id="screen-library-meta" class="muted small"></span>
+              </div>
+              <div id="screen-library-grid" class="screen-library-grid"></div>
+            </div>
           </section>
 
           <div class="section-heading">
