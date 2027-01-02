@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — read-only screen-effect discovery
+
+- Opened the official Windows HUB v1.0.5 “屏幕” page and documented its preset
+  animations, custom editor and “我的作品” gallery as an unimplemented feature
+  set; no vendor assets were copied.
+- Added the validated optional `GET_OLEDEFFECT 0xAB` read to `probe`.
+  XL98 returned mode 66 `USER`, rawSpeed 2, value 4, option 0, RGB #000054,
+  decoded as `oledEffect`; the dashboard has a read-only “屏幕效果” section.
+- Added docs/SCREEN_EFFECT.md and sanitized evidence. This is only the current
+  screen-effect type, not animation frame data. Screen material upload/edit
+  remains untested and has no write path.
+
 ## 1.1.0 — Windows HUB parity review
 
 - Opened the extracted official ROYALAXE HUB v1.0.5 on Windows and compared its

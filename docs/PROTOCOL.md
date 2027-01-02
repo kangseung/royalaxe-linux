@@ -186,3 +186,12 @@ CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确
 
 如果真实设备的某个 GET 结果不符合上表，请保存 `probe --json` 的原始十六进制
 应答并在 issue 中说明型号与连接方式，不要先尝试写入。
+
+## 6. 屏幕效果只读：`GET_OLEDEFFECT 0xAB`
+
+XL98 的 YC500ROYALAXECommon 还实现了 `GET_OLEDEFFECT 0xAB`。本仓库 `probe`
+将它作为可选只读查询加入 `oledEffect` 字段（若设备不回声不会让普通 probe 失败）。
+2027-01-02 的实机响应为 `ab 42 02 04 00 00 00 54 ...`：
+mode=66（`USER`，用户素材）、rawSpeed=2、value=4、option=0、RGB `#000054`。
+这表示当前**屏幕效果类型**，不是动画帧，不含素材内容。屏幕素材读写和 Windows 的
+GIF/TFT 上传协议尚未验证，详见 [SCREEN_EFFECT.md](SCREEN_EFFECT.md)。

@@ -1,4 +1,4 @@
-# v1.1.0 交付审计（含 Windows HUB 对照修正）
+# v1.2.0 交付审计（含 Windows HUB 对照修正与屏幕效果只读）
 
 审计日期：2027-01-02。项目：<https://github.com/kangseung/royalaxe-linux>。
 
@@ -29,6 +29,7 @@ Linux 替代方案。已经交付一个**范围明确、只用公开协议事实
 | 能力 | 实机证据 |
 | --- | --- |
 | 8 个 GET、型号/配置档/电池/回报率/选项/灯光解码 | HARDWARE_VALIDATION；5 次连续结果一致 |
+| `GET_OLEDEFFECT 0xAB` 屏幕效果只读（USER=66） | `xl98-oled-effect-read-2027-01-02.json` |
 | `GET_KEYMATRIX 0x89` 8 页 512 字节 | `docs/evidence/xl98-keymap-2027-01-02.json`，与官方默认矩阵一致 |
 | 主灯、侧灯亮度 4→3→4 | 两份 brightness 证据 JSON；静默 3 秒后回读并恢复 |
 | 主灯、侧灯亮度 0（Windows HUB“关闭”档）→恢复 4 | `xl98-brightness-zero-write-2027-01-02.json` |
@@ -55,7 +56,7 @@ Windows HUB v1.0.5 灯光页的对照：XL98 模式中文名、亮度 0–4 的�
 - E75、2.4G 接收器、蓝牙 GATT、其他固件的完整验证。
 - 主灯/侧灯的其他灯效模式、dazzle 变体、完整 RGB 矩阵、其他配置档。
 - 没有验证更多模式/速度组合。
-- 键位表写入、宏、屏幕内容、改键、OTA/固件刷写。
+- 键位表写入、宏、屏幕素材上传/编辑、改键、OTA/固件刷写。
 
 ## 复现
 

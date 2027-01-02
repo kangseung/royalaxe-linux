@@ -1,0 +1,18 @@
+{
+  "description": "Real-hardware XL98 read-only GET_OLEDEFFECT 0xAB capture, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "command": "GET_OLEDEFFECT 0xAB",
+  "requestByte1": 0,
+  "responseHex": "ab420204000000540000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "decoded": {
+    "mode": 66,
+    "modeName": "USER",
+    "rawSpeed": 2,
+    "value": 4,
+    "option": 0,
+    "rgb": "#000054"
+  },
+  "note": "This reports the current OLED screen effect type (USER / custom content), not the animation frame data itself. No screen/materials write was sent. The same read was included in probe and returned without errors."
+}

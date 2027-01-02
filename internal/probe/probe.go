@@ -37,6 +37,18 @@ type LightState struct {
 	RGB        string `json:"rgb"`
 }
 
+// OLEDEffect is the optional GET_OLEDEFFECT 0xAB snapshot. The field meanings
+// follow the official YC500ROYALAXECommon.getOledEffect decoder; its type names
+// are retained verbatim in ModeName.
+type OLEDEffect struct {
+	Mode     int    `json:"mode"`
+	ModeName string `json:"modeName"`
+	RawSpeed int    `json:"rawSpeed"`
+	Value    int    `json:"value"`
+	Option   int    `json:"option"`
+	RGB      string `json:"rgb"`
+}
+
 type Snapshot struct {
 	Path        string            `json:"path"`
 	DeviceName  string            `json:"deviceName,omitempty"`
@@ -51,6 +63,7 @@ type Snapshot struct {
 	Options     *KeyboardOptions  `json:"keyboardOptions,omitempty"`
 	MainLight   *LightState       `json:"mainLight,omitempty"`
 	SideLight   *LightState       `json:"sideLight,omitempty"`
+	OLEDEffect  *OLEDEffect       `json:"oledEffect,omitempty"`
 	Raw         map[string]string `json:"rawResponses"`
 	Errors      []string          `json:"errors,omitempty"`
 	CapturedAt  string            `json:"capturedAt"`
@@ -234,6 +247,14 @@ func ReadSnapshot(t protocol.Transport) Snapshot {
 		}
 		snap.SideLight = parseLight(resp, false, modelID)
 	}
+
+	// Optional screen-effect state, verified on XL98. It is deliberately kept
+	// out of the config-write path and does not turn a failed optional query
+	// into a general probe failure.
+	if resp, err := s.Query(protocol.NewRequest(protocol.CmdGetOLEDEffect, 0)); err == nil {
+		snap.Raw["GET_OLEDEFFECT"] = hex.EncodeToString(resp[:])
+		snap.OLEDEffect = parseOLEDEffect(resp[:])
+	}
 	return snap
 }
 
@@ -252,5 +273,31 @@ func parseLight(resp []byte, invertSpeed bool, modelID int) *LightState {
 		Brightness: int(resp[3]),
 		Option:     int(resp[4]),
 		RGB:        fmt.Sprintf("#%02X%02X%02X", resp[5], resp[6], resp[7]),
+	}
+}
+
+var oledEffectNames = map[int]string{
+	1: "LightAlwaysOn", 2: "LightBreath", 3: "LightNeon", 4: "LightWave",
+	7: "LightSnake", 11: "LightKaleidoscope", 17: "LightRainDown", 18: "LightMeteor",
+	20: "LightMusicFollow3", 21: "LightScreenColor", 22: "LightMusicFollow2",
+	64: "LedClock", 65: "LedCpu", 66: "USER", 67: "WRITEWORD",
+}
+
+func parseOLEDEffect(resp []byte) *OLEDEffect {
+	if len(resp) < 8 {
+		return nil
+	}
+	mode := int(resp[1])
+	name := fmt.Sprintf("UNKNOWN(0x%02x)", mode)
+	if known, ok := oledEffectNames[mode]; ok {
+		name = known
+	}
+	return &OLEDEffect{
+		Mode:     mode,
+		ModeName: name,
+		RawSpeed: int(resp[2]),
+		Value:    int(resp[3]),
+		Option:   int(resp[4]),
+		RGB:      fmt.Sprintf("#%02X%02X%02X", resp[5], resp[6], resp[7]),
 	}
 }

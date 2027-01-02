@@ -69,13 +69,13 @@ func TestReadSnapshot(t *testing.T) {
 	if len(s.Errors) != 0 || !s.ReadOnly {
 		t.Fatalf("unexpected errors/readOnly: %#v", s)
 	}
-	wantOrder := []byte{0x8f, 0x80, 0x85, 0x83, 0x84, 0x86, 0x87, 0x88}
+	wantOrder := []byte{0x8f, 0x80, 0x85, 0x83, 0x84, 0x86, 0x87, 0x88, 0xab}
 	if string(fk.order) != string(wantOrder) {
 		t.Fatalf("query order = %x, want %x", fk.order, wantOrder)
 	}
 	// GET_REPORT and GET_KBOPTION take the current profile; the two light
 	// getters do not take a profile in byte 1.
-	wantProfiles := []byte{0, 0, 0, 0, 1, 1, 0, 0}
+	wantProfiles := []byte{0, 0, 0, 0, 1, 1, 0, 0, 0}
 	for i, frame := range fk.requests {
 		if frame[1] != wantProfiles[i] {
 			t.Errorf("request %d (0x%02x) profile byte = %d, want %d", i, frame[0], frame[1], wantProfiles[i])
@@ -136,6 +136,11 @@ func TestReadSnapshotRealXL98Capture(t *testing.T) {
 		Mode: 1, ModeName: "常亮", Speed: 0, Brightness: 4, Option: 8, RGB: "#FAFFFA",
 	}) {
 		t.Fatalf("side light: %#v", s.SideLight)
+	}
+	if s.OLEDEffect == nil || *s.OLEDEffect != (OLEDEffect{
+		Mode: 66, ModeName: "USER", RawSpeed: 2, Value: 4, Option: 0, RGB: "#000054",
+	}) {
+		t.Fatalf("OLED effect: %#v", s.OLEDEffect)
 	}
 	if len(s.Errors) != 0 || !s.ReadOnly {
 		t.Fatalf("errors/read-only: %#v", s)

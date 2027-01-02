@@ -32,6 +32,7 @@
 | `GET_KBOPTION 0x86` | `86 00 00 00 00 00 00 79` | 全部开关字节为 0 |
 | `GET_LEDPARAM 0x87` | `87 06 02 04 08 b4 b4 b4` | 模式 6“繁星点点”，speed 2，亮度 4，option 8，RGB #B4B4B4 |
 | `GET_SLEDPARAM 0x88` | `88 01 00 04 08 fa ff fa` | 模式 1“常亮”，raw speed 0，亮度 4，option 8，RGB #FAFFFA |
+| `GET_OLEDEFFECT 0xAB`（可选） | `ab 42 02 04 00 00 00 54` | mode 66 `USER`，rawSpeed 2，value 4，option 0，RGB `#000054` |
 
 Byte 7 是驱动/客户端添加的 BIT7 校验和，尾部的零是未使用字节。上表声称的语义只适用于
 实际读到的数值；例如当前 option=8 的具体 UI 含义（是否“炫彩”）、电量状态字节 1
@@ -40,6 +41,11 @@ Byte 7 是驱动/客户端添加的 BIT7 校验和，尾部的零是未使用字
 侧灯的 `resp[2]` 不是一个与主灯相同的反向编码：官方 `getSLEDParam` 直接把该字节作为
 speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`（主灯，解码 speed=2）
 和 `00`（侧灯，解码 speed=0），本仓库的解析器已按这个方法分开处理。
+
+`GET_OLEDEFFECT 0xAB` 是后来追加的可选只读屏幕效果查询：它返回的是当前**屏幕效果
+类型**（实机为 mode 66 `USER`，即使用用户素材），**不是素材帧本身**。`probe` 的
+`oledEffect` 字段回显这些解码值；该 GET 未在 XL98 上发起任何写入。屏幕素材的
+读写/上传仍未验证，见 [SCREEN_EFFECT.md](SCREEN_EFFECT.md)。
 
 ### 可重复性
 

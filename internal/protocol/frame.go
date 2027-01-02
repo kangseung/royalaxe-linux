@@ -12,14 +12,15 @@ const (
 // Command bytes. Values come from the official client's shared keyboard
 // classes (YC200Common and its ancestors).
 const (
-	CmdGetRevision  byte = 0x80
-	CmdGetBattery   byte = 0x83
-	CmdGetReport    byte = 0x84
-	CmdGetProfile   byte = 0x85
-	CmdGetKBOption  byte = 0x86
-	CmdGetLEDParam  byte = 0x87
-	CmdGetSLEDParam byte = 0x88
-	CmdGetInfo      byte = 0x8f
+	CmdGetRevision   byte = 0x80
+	CmdGetBattery    byte = 0x83
+	CmdGetReport     byte = 0x84
+	CmdGetProfile    byte = 0x85
+	CmdGetKBOption   byte = 0x86
+	CmdGetLEDParam   byte = 0x87
+	CmdGetSLEDParam  byte = 0x88
+	CmdGetInfo       byte = 0x8f
+	CmdGetOLEDEffect byte = 0xab
 )
 
 type Checksum uint8

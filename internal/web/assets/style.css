@@ -228,6 +228,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .solid-controls .ghost-button { padding: 6px 9px; font-size: 11px; }
 .options-panel { display: flex; flex-wrap: wrap; gap: 8px; padding: 17px; border: 1px solid var(--line); border-radius: var(--radius); background: #151512; }
 .keymap-panel { padding: 17px 19px; border: 1px solid var(--line); border-radius: var(--radius); background: #151512; }
+.screen-panel { padding: 17px 19px; border: 1px solid var(--line); border-radius: var(--radius); background: #151512; }
+.screen-panel p { margin: 0; }
 .keymap-panel p { margin: 0; }
 .keymap-panel details { margin-top: 14px; }
 .keymap-panel summary { color: var(--muted); cursor: pointer; font-size: 12px; }

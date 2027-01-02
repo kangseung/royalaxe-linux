@@ -273,6 +273,13 @@
     $("set-side-breath")?.addEventListener("click", setSideBreath);
     $("snapshot-pill").textContent = canWrite ? "只读 + 已验证写入" : "只读";
 
+    const screenEffect = snapshot.oledEffect;
+    if (screenEffect) {
+      $("screen-summary").textContent = `当前屏幕效果：${screenEffect.modeName}（mode ${screenEffect.mode}，value ${screenEffect.value}，option ${screenEffect.option}，RGB ${screenEffect.rgb}）。`;
+    } else {
+      $("screen-summary").textContent = "未读取到屏幕效果；该 GET 是可选的只读查询。";
+    }
+
     const options = snapshot.keyboardOptions;
     if (!options) {
       $("options-panel").innerHTML = '<span class="muted small">未能读到键盘选项。</span>';

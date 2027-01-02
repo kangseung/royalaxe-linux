@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.1.0：经 XL98 真机验证的范围受限 Linux 客户端**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v1.2.0：经 XL98 真机验证的范围受限 Linux 客户端**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -12,6 +12,7 @@
 交付范围、证据和限制见 [docs/COMPLETION_AUDIT.md](docs/COMPLETION_AUDIT.md)。
 Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 [docs/WINDOWS_PARITY_REVIEW.md](docs/WINDOWS_PARITY_REVIEW.md)。
+屏幕功能的已做与未做边界见 [docs/SCREEN_EFFECT.md](docs/SCREEN_EFFECT.md)。
 
 ![ROYALAXE Linux 仪表盘界面示意（模拟数据，非真机读数）](docs/preview.png)
 
@@ -24,6 +25,7 @@ Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 | 发现 ROYALAXE 的 vendor HID 配置接口 | 已实现 |
 | 只读：固件、电量、回报率、配置档、键盘选项 | 已实现；**2027-01-02 在 XL98 USB / 固件 0x0113 上 8/8 成功，连续 5 次一致** |
 | 只读：主灯、侧灯当前模式 / 速度 / 亮度 / 颜色 | 已实现；同一 XL98 实机读取成功 |
+| 只读：`GET_OLEDEFFECT 0xAB` 屏幕效果（当前 USER / 用户素材） | 已实机读取；不是动画素材内容，屏幕素材上传/编辑未实现 |
 | 只读：键位表（8 页、512 字节、128 个 4 字节槽位） | 已实现；XL98 USB / 0x0113 真机读取，和出厂默认矩阵一致 |
 | 主灯、侧灯亮度写入（仅 XL98 / 固件 0x0113） | **两灯均实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
 | 主灯、侧灯速度写入（仅 XL98 / 固件 0x0113） | **主灯 2→3→2；侧灯常亮 0→3→0 与呼吸 2→3**；默认关闭 |
@@ -34,12 +36,13 @@ Windows HUB 的字段名、亮度/速度方向和模式名称对照见
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
 | Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举，并已用它完成 XL98 真机验证；不是正式发布目标 |
 | 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
-| 其他灯效模式 / RGB 字段、改键、宏、屏幕、刷新率 | **尚未实现**，也没有发送这些 SET 的代码路径 |
+| 屏幕素材上传 / 编辑、其他灯效模式 / RGB、改键、宏、刷新率 | **尚未实现**，也没有发送这些 SET 的代码路径 |
 | 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，也不在本次只读里程碑内 |
 
 现已读取到实物 **ROYALAXE XL98** 的 64 字节 Feature Report 应答：USB
-`0x3151:0x4015`，型号 ID `932`，固件 `0x0113`。连续五次 `probe` 的 8 个 GET
-全部成功且解码一致，详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
+`0x3151:0x4015`，型号 ID `932`，固件 `0x0113`。连续五次 `probe` 的 8 个基础 GET
+全部成功且解码一致，并额外验证了可选的 `GET_OLEDEFFECT 0xAB`；
+详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
 Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75 和
 2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启实验写入之后，才会发送
 主灯或侧灯亮度、主灯或侧灯速度、主灯常亮/呼吸颜色和侧灯常亮/呼吸颜色 SET（均已在 XL98 / 固件 0x0113 上验证）。
@@ -90,11 +93,11 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=1.1.0
-make linux-arm64 VERSION=1.1.0
+make linux-amd64 VERSION=1.2.0
+make linux-arm64 VERSION=1.2.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.1.0` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v1.2.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
@@ -140,7 +143,8 @@ macOS 支持表的 `0x3151:0x401x` 不同。这个有线入口暂时列为实验
 只发送下列 GET 命令：
 
 `GET_INFOR 0x8f`、`GET_REV 0x80`、`GET_PROFILE 0x85`、`GET_BATTERY 0x83`、
-`GET_REPORT 0x84`、`GET_KBOPTION 0x86`、`GET_LEDPARAM 0x87`、`GET_SLEDPARAM 0x88`。
+`GET_REPORT 0x84`、`GET_KBOPTION 0x86`、`GET_LEDPARAM 0x87`、`GET_SLEDPARAM 0x88`，
+以及可选的 `GET_OLEDEFFECT 0xAB`（屏幕效果类型）。
 
 每条命令是 64 字节 Feature Report payload，由内核加上 report ID 0；校验和放在
 byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回声等于命令码的
@@ -241,7 +245,7 @@ cmd/royalaxe/            命令行入口：devices / probe / set-brightness / se
 internal/devices/        型号 ID、PID 与显示名的可公开事实表
 internal/protocol/       64 字节帧、校验和、Feature Report 会话
 internal/hidraw/         Linux hidraw ioctl 与 HID report descriptor 解析
-internal/probe/          八个只读查询与应答解码
+internal/probe/          基础只读查询、屏幕效果解码与应答解码
 internal/keymap/         8 页键位表读取、GET_REV 标记与默认矩阵比较
 internal/control/        已验证写入：XL98 亮度、速度、主灯/侧灯模式颜色帧
 internal/web/            嵌入二进制的本地网页仪表盘
