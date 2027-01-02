@@ -170,7 +170,22 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 正式 `royalaxe set-side-breath` 和 opt-in Web API `/api/light/side-breath` 也各完成
 一次并恢复。脱敏证据见
 [docs/evidence/xl98-side-breath-write-2027-01-02.json](evidence/xl98-side-breath-write-2027-01-02.json)。
-本轮只验证了侧灯 Breath 的固定 speed 2，没有验证侧灯任意速度或其他模式。
+该次侧灯 Breath 只验证了固定 speed 2；随后单独验证了侧灯速度字段（见下一节）。
+
+### 第八次受控写入：侧灯速度字段
+
+侧灯 speed 是原始字节，和主灯的 `4 - speed` 不同。验证了两条路径：
+
+- 常亮 mode 1：从 speed 0 发送 `08 01 03 04 08 fa ff fa f4` + 零填充（SET_SLEDPARAM，
+  只把 byte 2 设为 3），回读 speed 3；再用 `08 01 00 04 08 fa ff fa f7` 恢复到 0，
+  模式、亮度、option 和 RGB `#FAFFFA` 不变，整份状态与写入前一致；
+- 呼吸 mode 2：先通过 `set-side-breath` 进入 speed 2 的蓝色呼吸（option 7、`#0000FF`），
+  再发送 `08 02 03 04 07 00 00 ff e8`，回读 speed 3；随后用原始侧灯快照恢复常亮
+  option 8 / `#FAFFFA` / speed 0。
+
+正式 CLI 的 `set-speed -target side` 与 opt-in Web API 的
+`/api/light/speed {target:"side"}` 都验证过。脱敏证据见
+[docs/evidence/xl98-side-speed-write-2027-01-02.json](evidence/xl98-side-speed-write-2027-01-02.json)。
 
 ### 只读键位表：8 页 512 字节
 
@@ -205,7 +220,7 @@ speed 返回，而主灯 getter 返回 `4 - resp[2]`。真机原始值是 `02`�
 - E75；USB 有线 E75 的 `0x1ca6:0x4e01` 仍只是 Windows KB.ini 的候选；
 - 2.4G 接收器、蓝牙；
 - `GET_KBOPTION` 的非零位、其他固件版本、其他配置档；
-- 已列出的亮度/速度/模式颜色之外的灯效模式/RGB 写入、侧灯任意速度、键位表写入、
-  改键、宏、磁轴/摇杆、屏幕内容、固件升级；
+- 已列出的亮度/速度/模式颜色之外的灯效模式/RGB 写入、键位表写入、改键、宏、
+  磁轴/摇杆、屏幕内容、固件升级；
 - Linux 主机上的实际运行：本次响应是通过 Windows 后端读取的，两端共用同一个协议
   `Session` 和 `ReadSnapshot`，但没有在 Linux 主机上物理连接过设备。

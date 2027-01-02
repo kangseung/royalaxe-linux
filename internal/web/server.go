@@ -398,8 +398,9 @@ func (h *Handler) setSpeed(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	var req struct {
-		Node  string `json:"node"`
-		Speed *int   `json:"speed"`
+		Node   string `json:"node"`
+		Speed  *int   `json:"speed"`
+		Target string `json:"target"`
 	}
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
@@ -413,6 +414,13 @@ func (h *Handler) setSpeed(w http.ResponseWriter, r *http.Request) {
 	}
 	if *req.Speed < 0 || *req.Speed > 4 {
 		writeError(w, http.StatusBadRequest, "speed must be between 0 and 4")
+		return
+	}
+	if req.Target == "" {
+		req.Target = "main"
+	}
+	if req.Target != "main" && req.Target != "side" {
+		writeError(w, http.StatusBadRequest, "target must be main or side")
 		return
 	}
 	views, err := listDeviceViews()
@@ -446,11 +454,20 @@ func (h *Handler) setSpeed(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "refusing to write: preflight reads failed")
 		return
 	}
-	if !control.MainSpeedSupported(before) {
-		writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 main-light speed is validated")
-		return
+	var after probe.Snapshot
+	if req.Target == "main" {
+		if !control.MainSpeedSupported(before) {
+			writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 main-light speed is validated")
+			return
+		}
+		after, err = control.SetMainSpeed(dev, &before, *req.Speed)
+	} else {
+		if !control.SideSpeedSupported(before) {
+			writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 side-light speed is validated")
+			return
+		}
+		after, err = control.SetSideSpeed(dev, &before, *req.Speed)
 	}
-	after, err := control.SetMainSpeed(dev, &before, *req.Speed)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return

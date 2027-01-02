@@ -354,3 +354,44 @@ func SetSideBreath(t protocol.Transport, before *probe.Snapshot, color string, b
 	}
 	return after, nil
 }
+
+// SetSideSpeed changes only the side-light speed field and verifies readback.
+// The quiet period and no-retry rule match the other validated writes.
+func SetSideSpeed(t protocol.Transport, before *probe.Snapshot, speed int) (probe.Snapshot, error) {
+	if !SideSpeedSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("side-light speed write is not validated for this model/firmware")
+	}
+	if speed < 0 || speed > 4 {
+		return probe.Snapshot{}, fmt.Errorf("speed must be between 0 and 4")
+	}
+	if before.SideLight.Speed == speed {
+		after := *before
+		AddCapabilities(&after)
+		return after, nil
+	}
+	frame, err := SideSpeedFrame(before.SideLight, speed)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send side-light speed write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.SideLight == nil {
+		return after, fmt.Errorf("readback did not contain side-light state")
+	}
+	if after.SideLight.Speed != speed {
+		return after, fmt.Errorf("readback speed is %d, wanted %d", after.SideLight.Speed, speed)
+	}
+	sameOtherFields := *after.SideLight
+	sameOtherFields.Speed = before.SideLight.Speed
+	if sameOtherFields != *before.SideLight {
+		return after, fmt.Errorf("readback changed side-light fields other than speed")
+	}
+	return after, nil
+}

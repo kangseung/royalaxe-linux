@@ -1,0 +1,63 @@
+{
+  "description": "Real-hardware XL98 side-light speed write/readback/restore test, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "sideLight.speed",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_SLEDPARAM 0x08",
+  "alwaysOn": {
+    "before": {
+      "mode": 1,
+      "modeName": "常亮",
+      "speed": 0,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#FAFFFA"
+    },
+    "afterWrite": {
+      "mode": 1,
+      "modeName": "常亮",
+      "speed": 3,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#FAFFFA"
+    },
+    "afterRestore": {
+      "mode": 1,
+      "modeName": "常亮",
+      "speed": 0,
+      "brightness": 4,
+      "option": 8,
+      "rgb": "#FAFFFA"
+    },
+    "frameSpeed3First9Hex": "0801030408fafffaf4",
+    "frameRestoreSpeed0First9Hex": "0801000408fafffaf7",
+    "rawAfterWrite": "8801030408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "stateSameAfterRestoreExceptTimeAndPath": true
+  },
+  "breath": {
+    "before": {
+      "mode": 2,
+      "modeName": "呼吸",
+      "speed": 2,
+      "brightness": 4,
+      "option": 7,
+      "rgb": "#0000FF"
+    },
+    "afterWrite": {
+      "mode": 2,
+      "modeName": "呼吸",
+      "speed": 3,
+      "brightness": 4,
+      "option": 7,
+      "rgb": "#0000FF"
+    },
+    "frameSpeed3First9Hex": "08020304070000ffe8",
+    "rawAfterWrite": "88020304070000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": [],
+  "note": "CLI set-speed -target side and Web /api/light/speed target:side both validated. Side speed is raw (not 4-speed). After testing, the original side AlwaysOn speed 0 / option 8 / color #FAFFFA state was restored."
+}

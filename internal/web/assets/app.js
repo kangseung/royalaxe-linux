@@ -210,10 +210,10 @@
       : "";
     const speedButtons = [0, 1, 2, 3, 4].map((value) => {
       const active = value === light.speed;
-      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-speed="${value}" aria-pressed="${active}" aria-label="主灯速度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
+      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-target="${target}" data-speed="${value}" aria-pressed="${active}" aria-label="${targetName}速度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
     }).join("");
     const speedEditor = allowSpeedWrite
-      ? `<div class="brightness-control"><span><small>已验证写入</small>主灯速度</span><span class="brightness-buttons" role="group" aria-label="主灯速度">${speedButtons}</span></div>`
+      ? `<div class="brightness-control"><span><small>已验证写入</small>${targetName}速度</span><span class="brightness-buttons" role="group" aria-label="${targetName}速度">${speedButtons}</span></div>`
       : "";
     const presetButtons = [
       allowSolidWrite ? `<button id="set-${target}-solid" type="button" class="ghost-button">设为常亮</button>` : "",
@@ -249,7 +249,7 @@
       button.addEventListener("click", () => setBrightness(button.dataset.target, Number(button.dataset.brightness)));
     });
     $("lighting-panel").querySelectorAll("button[data-speed]").forEach((button) => {
-      button.addEventListener("click", () => setMainSpeed(Number(button.dataset.speed)));
+      button.addEventListener("click", () => setSpeed(button.dataset.target, Number(button.dataset.speed)));
     });
     $("set-main-solid")?.addEventListener("click", setMainSolid);
     $("set-main-breath")?.addEventListener("click", setMainBreath);
@@ -351,14 +351,17 @@
     }
   }
 
-  async function setMainSpeed(value) {
+  async function setSpeed(target, value) {
     if (!state.writeEnabled || !state.snapshot || state.writeBusy) return;
+    const lightKey = target === "main" ? "mainLight" : "sideLight";
+    const targetName = target === "main" ? "主灯" : "侧灯";
+    const light = state.snapshot[lightKey];
     if (!Array.isArray(state.snapshot.writeCapabilities) ||
-        !state.snapshot.writeCapabilities.includes("mainLight.speed") ||
-        !state.snapshot.mainLight || value === state.snapshot.mainLight.speed) return;
-    const old = state.snapshot.mainLight.speed;
+        !state.snapshot.writeCapabilities.includes(lightKey + ".speed") ||
+        !light || value === light.speed) return;
+    const old = light.speed;
     const confirmed = window.confirm(
-      `即将发送已验证的主灯速度写入：${old} → ${value}。\n\n` +
+      `即将发送已验证的${targetName}速度写入：${old} → ${value}。\n\n` +
       "写入后程序会至少 3 秒不发送任何命令，再回读状态。\n不会发送其他写入。继续？"
     );
     if (!confirmed) return;
@@ -368,7 +371,7 @@
       const response = await fetch("/api/light/speed", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
-        body: JSON.stringify({ node: state.snapshot.path, speed: value }),
+        body: JSON.stringify({ node: state.snapshot.path, target, speed: value }),
       });
       let payload;
       try { payload = await response.json(); }
@@ -377,7 +380,7 @@
       state.snapshot = payload;
       renderSnapshot(payload);
       showOnly("snapshot");
-      toast(`主灯速度已写入并回读确认：${old} → ${value}`);
+      toast(`${targetName}速度已写入并回读确认：${old} → ${value}`);
     } catch (error) {
       toast("写入未确认：" + error.message);
     } finally {
@@ -540,10 +543,10 @@
     $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 实验性写入" : "只读预览";
     $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
     $("write-mode-note").textContent = state.writeEnabled
-      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 亮度、主灯速度和主灯/侧灯模式颜色；改键、宏和其他写入未开放。"
+      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 亮度、主灯/侧灯速度和模式颜色；改键、宏和其他写入未开放。"
       : "默认只读；只有显式开启实验写入后，才会发送已验证的灯光 SET。";
     $("write-note").textContent = state.writeEnabled
-      ? "主灯/侧灯亮度、主灯速度、主灯常亮/呼吸与侧灯常亮/呼吸颜色已实测；改键、宏、屏幕与刷机仍未开放。"
+      ? "主灯/侧灯亮度与速度、主灯/侧灯常亮/呼吸颜色已实测；改键、宏、屏幕与刷机仍未开放。"
       : "改键、宏、屏幕与刷机尚未开放。";
     document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
     if (state.snapshot) renderSnapshot(state.snapshot);

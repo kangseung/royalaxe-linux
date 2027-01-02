@@ -151,7 +151,12 @@ option 7、RGB `#0000FF`），回读后发送原状态帧
 
 侧灯 `LightBreath` 的非 dazzle 分支也验证了：`08 02 02 04 07 00 00 ff e9`
 （mode 2、raw speed 2、亮度 4、option 7、`#0000FF`），回读为 mode 2 / speed 2 /
-option 7 / `#0000FF`，再恢复原常亮状态。本轮只验证了侧灯 Breath 的固定 speed 2。
+option 7 / `#0000FF`，再恢复原常亮状态。该分支的最小验证使用了固定 speed 2。
+
+侧灯速度字段本身也已单独验证（byte 2 为**原始值**，不做主灯的 `4 - speed`）：
+常亮 mode 1 下 speed 0→3→0（帧头 `08 01 03 04 08 fa ff fa f4` 后恢复），呼吸 mode 2
+下 speed 2→3（帧头 `08 02 03 04 07 00 00 ff e8`），回读确认后恢复原状态。
+CLI `set-speed -target side` 与 `/api/light/speed {"target":"side"}` 均可用。
 
 这条写入在实现上被硬门控为 `ModelID == 932 && Firmware == 0x0113`，默认关闭：
 CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确认请求头。
@@ -165,7 +170,7 @@ CLI 需要 `-confirm`，Web 需要服务端 `--allow-experimental-writes` 加确
 - 帧布局、校验和、Y98/D98 的已知成功读取：与公开 MIT 项目 KeyBoardMAX 的
   `协议文档.md` 交叉核对；
 - XL98（USB，固件 0x0113）的八个 GET、主灯和侧灯亮度各 4→3→4 有 2027-01-02 的实机证据；
-  主灯速度 2→3→2 也已在这一组合上验证；
+  主灯速度 2→3→2、侧灯常亮 speed 0→3→0 与呼吸 speed 2→3 也已验证；
   主灯 AlwaysOn 蓝色与恢复原“雨滴”状态也已验证；
   主灯 Breath 蓝色与恢复原“雨滴”状态也已验证；
   侧灯 AlwaysOn 蓝色与恢复原 `#FAFFFA` 状态也已验证；

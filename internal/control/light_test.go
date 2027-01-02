@@ -156,3 +156,25 @@ func TestSideBreathFrame(t *testing.T) {
 		}
 	}
 }
+
+func TestSideSpeedFrameOnlyChangesRawSpeed(t *testing.T) {
+	light := probe.LightState{Mode: 1, Speed: 0, Brightness: 4, Option: 8, RGB: "#FAFFFA"}
+	frame, err := SideSpeedFrame(&light, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [9]byte{0x08, 0x01, 0x03, 0x04, 0x08, 0xfa, 0xff, 0xfa}
+	var sum int
+	for _, b := range want[:8] {
+		sum += int(b)
+	}
+	want[8] = byte(255 - (sum & 0xff))
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("side speed frame[%d] = %#x, want %#x (header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+	if _, err := SideSpeedFrame(&light, 5); err == nil {
+		t.Error("speed 5 was accepted")
+	}
+}

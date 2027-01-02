@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 — side-light speed validation
+
+- Validated side-light speed as a raw byte (unlike the main light's 4-speed):
+  AlwaysOn 0→3→0 and Breath 2→3, with readback and original-state restore.
+- `set-speed -target side` and `/api/light/speed {"target":"side"}` now work.
+  The dashboard's side-light card also shows its validated speed buttons.
+- `/api/light/speed` keeps `target` optional with `main` as the default, so
+  existing clients remain compatible.
+- Added the side-speed evidence JSON and frame tests.
+
 ## 0.9.0 — side-light Breath validation
 
 - Validated the side-light non-dazzle LightBreath branch on XL98 firmware

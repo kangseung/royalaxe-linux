@@ -28,6 +28,7 @@ const (
 	MainBreathCapability     = "mainLight.breath"
 	SideAlwaysOnCapability   = "sideLight.alwaysOn"
 	SideBreathCapability     = "sideLight.breath"
+	SideSpeedCapability      = "sideLight.speed"
 )
 
 func validatedDevice(s probe.Snapshot) bool {
@@ -66,6 +67,10 @@ func SideBreathSupported(s probe.Snapshot) bool {
 	return validatedDevice(s) && s.SideLight != nil
 }
 
+func SideSpeedSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.SideLight != nil
+}
+
 func AddCapabilities(s *probe.Snapshot) {
 	var capabilities []string
 	if MainBrightnessSupported(*s) {
@@ -88,6 +93,9 @@ func AddCapabilities(s *probe.Snapshot) {
 	}
 	if SideBreathSupported(*s) {
 		capabilities = append(capabilities, SideBreathCapability)
+	}
+	if SideSpeedSupported(*s) {
+		capabilities = append(capabilities, SideSpeedCapability)
 	}
 	s.WriteCapabilities = capabilities
 }
@@ -251,6 +259,21 @@ func SideBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]
 	}
 	frame[0], frame[1], frame[2], frame[3], frame[4] = cmdSetSLEDParam, 2, byte(speed), byte(brightness), 7
 	frame[5], frame[6], frame[7] = rgb[0], rgb[1], rgb[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
+}
+
+// SideSpeedFrame changes only the side-light speed field. Unlike the main
+// light, the side-light speed field is stored raw.
+func SideSpeedFrame(light *probe.LightState, speed int) ([protocol.ReportSize]byte, error) {
+	if light == nil || speed < 0 || speed > 4 {
+		return [protocol.ReportSize]byte{}, fmt.Errorf("speed must be between 0 and 4")
+	}
+	frame, err := brightnessFrame(cmdSetSLEDParam, light, light.Brightness, false)
+	if err != nil {
+		return frame, err
+	}
+	frame[2] = byte(speed)
 	protocol.Finalize(&frame, protocol.ChecksumBit8)
 	return frame, nil
 }

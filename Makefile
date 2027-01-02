@@ -1,4 +1,4 @@
-VERSION ?= 0.9.0
+VERSION ?= 0.10.0
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
 .PHONY: test vet build linux-amd64 linux-arm64 clean

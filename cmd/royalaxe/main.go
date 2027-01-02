@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.9.0-dev"
+var version = "0.10.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -79,8 +79,8 @@ Usage:
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
   royalaxe set-brightness -value 1..4 -confirm [-target main|side] [-device id] [-json]
                                                One validated light-brightness write
-  royalaxe set-speed -value 0..4 -confirm [-device id] [-json]
-                                               One validated main-light speed write
+  royalaxe set-speed -value 0..4 -confirm [-target main|side] [-device id] [-json]
+                                               One validated light speed write
   royalaxe set-solid -color RRGGBB -confirm [-brightness 1..4] [-json]
                                                Validated main-light AlwaysOn color write
   royalaxe set-breath -color RRGGBB -confirm [-brightness 1..4] [-speed 0..4] [-json]
@@ -560,19 +560,19 @@ func runSetBreath(args []string) error {
 
 func runSetSpeed(args []string) error {
 	fs := flag.NewFlagSet("set-speed", flag.ContinueOnError)
-	value := fs.Int("value", -1, "main-light speed, 0 through 4")
-	target := fs.String("target", "main", "only main is currently validated")
-	confirm := fs.Bool("confirm", false, "confirm this single main-light speed write")
+	value := fs.Int("value", -1, "main/side-light speed, 0 through 4")
+	target := fs.String("target", "main", "light to adjust: main or side")
+	confirm := fs.Bool("confirm", false, "confirm this single light speed write")
 	device := fs.String("device", "", "hidraw node name or full device path")
 	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if !*confirm {
-		return errors.New("refusing to write: this sends one main-light speed SET; rerun with -confirm only after reading the safety notes")
+		return errors.New("refusing to write: this sends one light speed SET; rerun with -confirm only after reading the safety notes")
 	}
-	if *target != "main" {
-		return errors.New("only -target main speed is validated")
+	if *target != "main" && *target != "side" {
+		return errors.New("-target must be main or side")
 	}
 	if *value < 0 || *value > 4 {
 		return errors.New("-value must be between 0 and 4")
@@ -602,11 +602,21 @@ func runSetSpeed(args []string) error {
 	if len(before.Errors) != 0 {
 		return fmt.Errorf("refusing to write: preflight reads failed: %v", before.Errors)
 	}
-	if !control.MainSpeedSupported(before) {
-		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light speed is validated")
+	var old int
+	var after probe.Snapshot
+	if *target == "main" {
+		if !control.MainSpeedSupported(before) {
+			return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light speed is validated")
+		}
+		old = before.MainLight.Speed
+		after, err = control.SetMainSpeed(dev, &before, *value)
+	} else {
+		if !control.SideSpeedSupported(before) {
+			return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 side-light speed is validated")
+		}
+		old = before.SideLight.Speed
+		after, err = control.SetSideSpeed(dev, &before, *value)
 	}
-	old := before.MainLight.Speed
-	after, err := control.SetMainSpeed(dev, &before, *value)
 	if err != nil {
 		return err
 	}
@@ -616,7 +626,11 @@ func runSetSpeed(args []string) error {
 		enc.SetIndent("", "  ")
 		return enc.Encode(after)
 	}
-	fmt.Printf("主灯速度已更新: %d -> %d（已等待、回读验证通过）\n", old, *value)
+	label := "主灯"
+	if *target == "side" {
+		label = "侧灯"
+	}
+	fmt.Printf("%s速度已更新: %d -> %d（已等待、回读验证通过）\n", label, old, *value)
 	return nil
 }
 
