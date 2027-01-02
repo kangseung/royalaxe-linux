@@ -1,4 +1,5 @@
-// Package web serves the embedded read-only dashboard and its local JSON API.
+// Package web serves the embedded dashboard and its local JSON API. Reads are
+// always available; the narrow, validated brightness writer is opt-in.
 package web
 
 import (
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kangseung/royalaxe-linux/internal/control"
 	"github.com/kangseung/royalaxe-linux/internal/devices"
 	"github.com/kangseung/royalaxe-linux/internal/hidraw"
 	"github.com/kangseung/royalaxe-linux/internal/probe"
@@ -27,19 +29,29 @@ type DeviceView struct {
 }
 
 type Handler struct {
-	version string
-	mux     *http.ServeMux
-	probeMu sync.Mutex
+	version     string
+	mux         *http.ServeMux
+	probeMu     sync.Mutex
+	allowWrites bool
 }
 
-func New(version string) http.Handler {
-	h := &Handler{version: version, mux: http.NewServeMux()}
+type Options struct {
+	// AllowWrites enables only the individually validated main-light
+	// brightness operation; probe and snapshots send no SET commands.
+	AllowWrites bool
+}
+
+func New(version string) http.Handler { return NewWithOptions(version, Options{}) }
+
+func NewWithOptions(version string, opts Options) http.Handler {
+	h := &Handler{version: version, mux: http.NewServeMux(), allowWrites: opts.AllowWrites}
 	sub, _ := fs.Sub(assets, "assets")
 	h.mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(sub))))
 	h.mux.HandleFunc("/", h.index)
 	h.mux.HandleFunc("/api/info", h.info)
 	h.mux.HandleFunc("/api/devices", h.listDevices)
 	h.mux.HandleFunc("/api/snapshot", h.snapshot)
+	h.mux.HandleFunc("/api/light/brightness", h.setBrightness)
 	h.mux.HandleFunc("/api/healthz", h.health)
 	return noCache(h.mux)
 }
@@ -87,10 +99,24 @@ func (h *Handler) info(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name":         "ROYALAXE Linux",
 		"version":      h.version,
-		"mode":         "read-only",
-		"writeEnabled": false,
-		"protocol":     "feature-report/get-only",
+		"mode":         mode(h.allowWrites),
+		"writeEnabled": h.allowWrites,
+		"protocol":     protocolName(h.allowWrites),
 	})
+}
+
+func mode(writes bool) string {
+	if writes {
+		return "read-and-validated-write"
+	}
+	return "read-only"
+}
+
+func protocolName(writes bool) string {
+	if writes {
+		return "feature-report/get+main-light-brightness"
+	}
+	return "feature-report/get-only"
 }
 
 func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
@@ -132,8 +158,8 @@ func (h *Handler) listDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"devices":      views,
-		"readOnly":     true,
-		"writeEnabled": false,
+		"readOnly":     !h.allowWrites,
+		"writeEnabled": h.allowWrites,
 	})
 }
 
@@ -177,7 +203,96 @@ func (h *Handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	snap := probe.ReadSnapshot(dev)
 	snap.Path = hit.Node
 	snap.DeviceName = hit.Name
+	control.AddCapabilities(&snap)
 	writeJSON(w, http.StatusOK, snap)
+}
+
+// setBrightness is the only mutating endpoint. It accepts exactly one
+// validated main-light field and refuses all other shapes.
+func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	if !h.allowWrites {
+		writeError(w, http.StatusForbidden, "writes are disabled; serve --allow-experimental-writes is required")
+		return
+	}
+	if r.Header.Get("X-Royalaxe-Write") != "confirm" {
+		writeError(w, http.StatusForbidden, "missing write confirmation header")
+		return
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		writeError(w, http.StatusForbidden, "cross-origin writes are not allowed")
+		return
+	}
+	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		Node       string `json:"node"`
+		Brightness *int   `json:"brightness"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || req.Brightness == nil {
+		writeError(w, http.StatusBadRequest, "body must be {\"node\":\"...\",\"brightness\":1..4}")
+		return
+	}
+	if req.Node == "" || len(req.Node) > 2048 || strings.ContainsRune(req.Node, 0) {
+		writeError(w, http.StatusBadRequest, "invalid node")
+		return
+	}
+	if *req.Brightness < 1 || *req.Brightness > 4 {
+		writeError(w, http.StatusBadRequest, "brightness must be between 1 and 4")
+		return
+	}
+	views, err := listDeviceViews()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var hit *DeviceView
+	for i := range views {
+		if views[i].Node == req.Node {
+			hit = &views[i]
+			break
+		}
+	}
+	if hit == nil {
+		writeError(w, http.StatusNotFound, "device is not a current ROYALAXE configuration interface")
+		return
+	}
+
+	h.probeMu.Lock()
+	defer h.probeMu.Unlock()
+	dev, err := hidraw.Open(hit.Node)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	defer dev.Close()
+	before := probe.ReadSnapshot(dev)
+	before.Path, before.DeviceName = hit.Node, hit.Name
+	control.AddCapabilities(&before)
+	if len(before.Errors) != 0 {
+		writeError(w, http.StatusConflict, "refusing to write: preflight reads failed")
+		return
+	}
+	if !control.MainBrightnessSupported(before) {
+		writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 main-light brightness is validated")
+		return
+	}
+	after, err := control.SetMainBrightness(dev, &before, *req.Brightness)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	after.Path, after.DeviceName = hit.Node, hit.Name
+	control.AddCapabilities(&after)
+	writeJSON(w, http.StatusOK, after)
 }
 
 // IsNotFound helps tests and callers distinguish a lost device from a HID

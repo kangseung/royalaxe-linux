@@ -1,11 +1,13 @@
 # Contributing
 
-This project is at the **read-only hardware validation** stage.
+The default path is read-only. Exactly one write is validated: XL98 firmware
+0x0113 main-light brightness. Keep it conservative and opt-in.
 
 1. Run `go test ./...` and `go vet ./...` before opening a pull request.
-2. Do not add a SET / reset / bootloader / firmware write command until the read
-   protocol has been validated on physical hardware and the pull request
-   documents how write-after-idle timing and recovery were tested.
+2. Do not add a SET / reset / bootloader / firmware command unless it has
+   physical-hardware before/after evidence, a narrow capability gate, a
+   conservative post-write silence and readback, and no automatic retry.
+   Multi-page or bulk writes remain out of scope for now.
 3. Do not commit vendor installers, decompiled source, vendor artwork, fonts or
    firmware. Protocol facts and independently written code are welcome.
 4. For a hardware report, include the model ID, connection type, Linux kernel

@@ -1,0 +1,53 @@
+package control
+
+import (
+	"testing"
+
+	"github.com/kangseung/royalaxe-linux/internal/probe"
+)
+
+func TestMainBrightnessFrameMatchesOfficialLayoutAndBIT8(t *testing.T) {
+	light := probe.LightState{Mode: 6, Speed: 2, Brightness: 4, Option: 8, RGB: "#B4B4B4"}
+	frame, err := MainBrightnessFrame(&light, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [9]byte{0x07, 0x06, 0x02, 0x03, 0x08, 0xb4, 0xb4, 0xb4, 0xc9}
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("frame[%d] = %#x, want %#x (frame header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+	for i := 9; i < len(frame); i++ {
+		if frame[i] != 0 {
+			t.Fatalf("frame[%d] should be zero, got %#x", i, frame[i])
+		}
+	}
+}
+
+func TestMainBrightnessFrameRejectsUnsafeInput(t *testing.T) {
+	light := probe.LightState{Mode: 6, Speed: 2, Option: 8, RGB: "#B4B4B4"}
+	for _, brightness := range []int{-1, 0, 5} {
+		if _, err := MainBrightnessFrame(&light, brightness); err == nil {
+			t.Errorf("brightness %d was accepted", brightness)
+		}
+	}
+	if _, err := MainBrightnessFrame(&light, 1); err != nil {
+		t.Fatalf("valid input rejected: %v", err)
+	}
+}
+
+func TestCapabilityGateNeedsValidatedModelAndFirmware(t *testing.T) {
+	id, fw := 932, uint16(0x0113)
+	light := &probe.LightState{}
+	if !MainBrightnessSupported(probe.Snapshot{ModelID: &id, Firmware: &fw, MainLight: light}) {
+		t.Fatal("validated combination was rejected")
+	}
+	other := 931
+	if MainBrightnessSupported(probe.Snapshot{ModelID: &other, Firmware: &fw, MainLight: light}) {
+		t.Fatal("unvalidated model was accepted")
+	}
+	if MainBrightnessSupported(probe.Snapshot{ModelID: &id, Firmware: &fw}) {
+		t.Fatal("missing light state was accepted")
+	}
+}

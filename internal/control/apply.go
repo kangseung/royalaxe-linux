@@ -1,0 +1,78 @@
+package control
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/kangseung/royalaxe-linux/internal/probe"
+	"github.com/kangseung/royalaxe-linux/internal/protocol"
+)
+
+// PostWriteSilence is deliberately much longer than the official front end's
+// nominal delay. Public Y98/D98 tests reported that commands sent while a
+// lighting write is committing can wedge the configuration channel. The lab
+// write to XL98 firmware 0x0113 used this value successfully.
+const PostWriteSilence = 3 * time.Second
+
+// WaitReady performs a sparse GET_REV check after the caller has already
+// waited PostWriteSilence. It does not send a command before that silence.
+func WaitReady(t protocol.Transport) error {
+	for attempt := 0; attempt < 4; attempt++ {
+		if attempt > 0 {
+			time.Sleep(2 * time.Second)
+		}
+		s := protocol.NewSession(t)
+		s.Timeout = 2 * time.Second
+		s.RetryInterval = 250 * time.Millisecond
+		resp, err := s.Query(protocol.NewRequest(protocol.CmdGetRevision, 0))
+		if err == nil && resp[0] == protocol.CmdGetRevision {
+			return nil
+		}
+	}
+	return fmt.Errorf("keyboard did not answer GET_REV after the write; do not retry writes")
+}
+
+// SetMainBrightness performs exactly one validated lighting write, waits
+// without sending anything, and reads the state back. It never retries the
+// write. The returned snapshot (when a snapshot can be read) is useful for
+// showing the actual on-device state after an error.
+func SetMainBrightness(t protocol.Transport, before *probe.Snapshot, brightness int) (probe.Snapshot, error) {
+	if !MainBrightnessSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("write is not validated for this model/firmware")
+	}
+	if brightness < 1 || brightness > 4 {
+		return probe.Snapshot{}, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	if before.MainLight.Brightness == brightness {
+		after := *before
+		AddCapabilities(&after)
+		return after, nil
+	}
+	frame, err := MainBrightnessFrame(before.MainLight, brightness)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send brightness write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.MainLight == nil {
+		return after, fmt.Errorf("readback did not contain main-light state")
+	}
+	if after.MainLight.Brightness != brightness {
+		return after, fmt.Errorf("readback brightness is %d, wanted %d", after.MainLight.Brightness, brightness)
+	}
+	sameOtherFields := *after.MainLight
+	sameOtherFields.Brightness = before.MainLight.Brightness
+	if sameOtherFields != *before.MainLight {
+		// Only brightness was supposed to change. Do not send a second write
+		// automatically; report the actual state to the caller.
+		return after, fmt.Errorf("readback changed fields other than brightness")
+	}
+	return after, nil
+}

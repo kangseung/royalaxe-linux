@@ -2,7 +2,7 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const state = { devices: [], current: null, snapshot: null, devicesLoading: false, requestSeq: 0 };
+  const state = { devices: [], current: null, snapshot: null, devicesLoading: false, requestSeq: 0, writeEnabled: false, writeBusy: false };
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -40,8 +40,10 @@
   }
 
   function deviceName(device) {
-    if (device.modelHints && device.modelHints.length) return device.modelHints.join(" / ");
-    return device.name || "ROYALAXE 配置接口";
+    if (state.snapshot && state.snapshot.path === device.node && state.snapshot.model) return state.snapshot.model;
+    if (device.name) return device.name;
+    if (device.modelHints && device.modelHints.length) return device.modelHints[0] + (device.modelHints.length > 1 ? " 等" : "");
+    return "ROYALAXE 配置接口";
   }
 
   function renderDevices() {
@@ -73,7 +75,7 @@
       const data = await requestJSON("/api/devices");
       state.devices = data.devices || [];
       renderDevices();
-      if (keepSelection && state.current && state.devices.some((d) => d.node === "/dev/" + state.current)) {
+      if (keepSelection && state.current && state.devices.some((d) => d.node === state.current)) {
         await loadSnapshot(state.current);
         return;
       }
@@ -149,14 +151,21 @@
     const modelBits = [];
     if (snapshot.modelId !== undefined) modelBits.push(`型号 ID ${snapshot.modelId}`);
     if (snapshot.internalModel) modelBits.push(snapshot.internalModel);
-    if (hints) modelBits.push(`PID 候选 ${hints}`);
+    if (hints && !snapshot.model) modelBits.push(`PID 候选 ${hints}`);
     modelBits.push(`${snapshot.path || device?.node || ""} · ${snapshot.capturedAt || ""}`);
     $("snapshot-subtitle").textContent = modelBits.join(" · ");
   }
 
-  function lightCard(kind, light) {
+  function lightCard(kind, light, allowBrightnessWrite = false) {
     if (!light) return `<div class="light-empty">没有读到 ${escapeHTML(kind)} 状态</div>`;
     const color = /^#[0-9a-f]{6}$/i.test(light.rgb) ? light.rgb : "#282822";
+    const brightnessButtons = [1, 2, 3, 4].map((value) => {
+      const active = value === light.brightness;
+      return `<button type="button" class="brightness-button${active ? " active" : ""}" data-brightness="${value}" aria-pressed="${active}" aria-label="主灯亮度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
+    }).join("");
+    const editor = allowBrightnessWrite
+      ? `<div class="brightness-control"><span><small>已验证写入</small>主灯亮度</span><span class="brightness-buttons" role="group" aria-label="主灯亮度">${brightnessButtons}</span></div>`
+      : "";
     return `<article class="light-card" style="--glow:${color}">
       <div class="light-top">
         <span class="swatch" style="--swatch:${color}"></span>
@@ -167,13 +176,23 @@
         <div class="metric"><span>速度</span><strong>${escapeHTML(light.speed)} / 4</strong></div>
         <div class="metric"><span>亮度</span><strong>${escapeHTML(light.brightness)} / 4</strong></div>
       </div>
+      ${editor}
     </article>`;
   }
 
   function renderSnapshot(snapshot) {
     const device = state.devices.find((d) => d.node === snapshot.path);
+    renderDevices();
     renderStats(snapshot, device);
-    $("lighting-panel").innerHTML = lightCard("主灯效", snapshot.mainLight) + lightCard("侧灯效", snapshot.sideLight);
+    const canWriteBrightness = state.writeEnabled &&
+      Array.isArray(snapshot.writeCapabilities) &&
+      snapshot.writeCapabilities.includes("mainLight.brightness");
+    $("lighting-panel").innerHTML = lightCard("主灯效", snapshot.mainLight, canWriteBrightness) +
+      lightCard("侧灯效", snapshot.sideLight, false);
+    $("lighting-panel").querySelectorAll("button[data-brightness]").forEach((button) => {
+      button.addEventListener("click", () => setMainBrightness(Number(button.dataset.brightness)));
+    });
+    $("snapshot-pill").textContent = canWriteBrightness ? "只读 + 亮度写入" : "只读";
 
     const options = snapshot.keyboardOptions;
     if (!options) {
@@ -207,7 +226,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("已导出只读快照");
+    toast("已导出设备快照");
   }
 
   async function copyExport() {
@@ -215,7 +234,7 @@
     const text = JSON.stringify(state.snapshot, null, 2);
     try {
       await navigator.clipboard.writeText(text);
-      toast("只读快照已复制");
+      toast("设备快照已复制");
     } catch {
       toast("浏览器不允许剪贴板访问，请使用“下载 JSON”");
     }
@@ -229,8 +248,54 @@
   $("download-json").addEventListener("click", currentExport);
   $("copy-json").addEventListener("click", copyExport);
 
+  async function setMainBrightness(value) {
+    if (!state.writeEnabled || !state.snapshot || state.writeBusy) return;
+    if (!Array.isArray(state.snapshot.writeCapabilities) ||
+        !state.snapshot.writeCapabilities.includes("mainLight.brightness") ||
+        !state.snapshot.mainLight || value === state.snapshot.mainLight.brightness) return;
+    const old = state.snapshot.mainLight.brightness;
+    const confirmed = window.confirm(
+      `即将发送已验证的主灯亮度写入：${old} → ${value}。\n\n` +
+      "写入后程序会至少 3 秒不发送任何命令，再回读状态。\n不会发送其他写入。继续？"
+    );
+    if (!confirmed) return;
+    state.writeBusy = true;
+    $("lighting-panel").querySelectorAll("button[data-brightness]").forEach((button) => { button.disabled = true; });
+    try {
+      const response = await fetch("/api/light/brightness", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
+        body: JSON.stringify({ node: state.snapshot.path, brightness: value }),
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `写入失败（HTTP ${response.status}）`);
+      state.snapshot = payload;
+      renderSnapshot(payload);
+      showOnly("snapshot");
+      toast(`主灯亮度已写入并回读确认：${old} → ${value}`);
+    } catch (error) {
+      toast("写入未确认：" + error.message);
+    } finally {
+      state.writeBusy = false;
+      $("lighting-panel").querySelectorAll("button[data-brightness]").forEach((button) => { button.disabled = false; });
+    }
+  }
+
   requestJSON("/api/info").then((info) => {
     $("app-version").textContent = "v" + info.version;
+    state.writeEnabled = Boolean(info.writeEnabled);
+    $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 实验性写入" : "只读预览";
+    $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
+    $("write-mode-note").textContent = state.writeEnabled
+      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 主灯亮度；改键、宏和其他写入未开放。"
+      : "默认只读；只有显式开启实验写入后，才会发送已验证的主灯亮度 SET。";
+    $("write-note").textContent = state.writeEnabled
+      ? "只有主灯亮度写入已实测；改键、宏、屏幕与刷机仍未开放。"
+      : "改键、宏、屏幕与刷机尚未开放。";
+    document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
+    if (state.snapshot) renderSnapshot(state.snapshot);
   }).catch(() => {});
   refreshDevices(false);
 })();

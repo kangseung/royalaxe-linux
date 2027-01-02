@@ -21,7 +21,7 @@
         </span>
       </a>
       <div class="topbar-meta">
-        <span class="pill pill-safe"><span class="pulse"></span>只读预览</span>
+        <span id="mode-pill" class="pill pill-safe"><span class="pulse"></span><span id="mode-pill-text">只读预览</span></span>
         <a class="text-link" href="/api/info" target="_blank" rel="noreferrer">状态 JSON ↗</a>
       </div>
     </header>
@@ -50,7 +50,7 @@
             <li>关闭 ROYALAXE HUB / 官方驱动，避免抢占设备。</li>
             <li>确认使用 USB 数据线或 2.4G 接收器。</li>
             <li>如提示权限不足，安装仓库的 udev 规则后重新插拔。</li>
-            <li>此预览只发送 <code>GET_*</code> 读取命令，不发送写入命令。</li>
+            <li id="write-mode-note">默认只读；只有显式开启实验写入后，才会发送已验证的主灯亮度 SET。</li>
           </ol>
         </div>
         <footer class="rail-foot">
@@ -61,16 +61,16 @@
 
       <section class="workspace" aria-live="polite">
         <div id="welcome" class="welcome">
-          <div class="eyebrow">READ-ONLY · FIELD TEST BUILD</div>
+          <div id="mode-eyebrow" class="eyebrow">READ-ONLY · FIELD TEST BUILD</div>
           <h2>先把键盘的真实状态<br /><em>读清楚。</em></h2>
-          <p>
+          <p id="welcome-copy">
             这是独立编写的 Linux 客户端预览版。它通过内核 <code>hidraw</code> 直接读取固件、电量、回报率、配置档和灯效状态，
-            <strong>不会发送任何写入命令</strong>。
+            默认只读；只有显式开启实验写入后，才会发送已验证的主灯亮度 SET。
           </p>
           <div class="welcome-notes">
             <div><span>01</span><p>不需要 Wine，不需要官方 Electron 外壳。</p></div>
             <div><span>02</span><p>界面只监听本机回环地址，不上传设备数据。</p></div>
-            <div><span>03</span><p>写入、改键、宏与刷机尚未开放，先以只读结果验证协议。</p></div>
+            <div><span>03</span><p id="write-note">改键、宏、屏幕与刷机尚未开放。</p></div>
           </div>
         </div>
 
@@ -93,7 +93,7 @@
               <div class="eyebrow">02 — 设备快照</div>
               <div class="title-row">
                 <h2 id="snapshot-title">ROYALAXE</h2>
-                <span class="pill pill-safe">只读</span>
+                <span id="snapshot-pill" class="pill pill-safe">只读</span>
               </div>
               <p id="snapshot-subtitle" class="muted"></p>
             </div>
@@ -110,7 +110,7 @@
               <div class="eyebrow">03 — 灯效</div>
               <h3>灯光设置</h3>
             </div>
-            <span class="muted small">以下为键盘当前报告的状态，不是修改控件。</span>
+            <span class="muted small">主灯卡片带有已验证的亮度控件；其余字段为只读状态。</span>
           </div>
           <div id="lighting-panel" class="lighting-grid"></div>
 

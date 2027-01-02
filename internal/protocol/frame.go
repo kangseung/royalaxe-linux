@@ -30,6 +30,13 @@ const (
 	ChecksumNone Checksum = 2
 )
 
+// Finalize writes the selected checksum over an already-built frame.
+// BIT8 is the mode used by the official lighting setters; byte 7 remains
+// part of the RGB payload in that mode.
+func Finalize(frame *[ReportSize]byte, mode Checksum) {
+	applyChecksum(frame, mode)
+}
+
 func applyChecksum(frame *[ReportSize]byte, mode Checksum) {
 	switch mode {
 	case ChecksumBit7:

@@ -1,0 +1,41 @@
+{
+  "description": "Real-hardware XL98 main-light brightness write/readback/restore test, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "mainLight.brightness",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "frameTarget3First9Hex": "0706020308b4b4b4c9",
+  "frameRestore4First9Hex": "0706020408b4b4b4c8",
+  "before": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "afterWrite": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 3,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "afterRestore": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "rawMainLightBefore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterWrite": "8706020308b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterRestore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "entireSnapshotSameAfterRestoreExceptTimeAndPath": true,
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": []
+}

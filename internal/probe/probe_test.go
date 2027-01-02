@@ -133,7 +133,7 @@ func TestReadSnapshotRealXL98Capture(t *testing.T) {
 		t.Fatalf("main light: %#v", s.MainLight)
 	}
 	if s.SideLight == nil || *s.SideLight != (LightState{
-		Mode: 1, ModeName: "常亮", Speed: 4, Brightness: 4, Option: 8, RGB: "#FAFFFA",
+		Mode: 1, ModeName: "常亮", Speed: 0, Brightness: 4, Option: 8, RGB: "#FAFFFA",
 	}) {
 		t.Fatalf("side light: %#v", s.SideLight)
 	}

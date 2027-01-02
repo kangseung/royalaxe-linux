@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — XL98 validation and gated main-light brightness
 
 - First real-hardware validation: ROYALAXE XL98 over USB (`0x3151:0x4015`,
   firmware `0x0113`, model ID 932). All eight GET queries returned the
@@ -11,6 +11,17 @@
   are no longer candidates.
 - Added a sanitized real-capture fixture and replay test.
 - Added `docs/HARDWARE_VALIDATION.md` with raw replies and limits.
+- Wrote and read back main-light brightness 4→3→4 on XL98 firmware 0x0113
+  using the official BIT8 setter layout, with a three-second no-command silence
+  after each write. The entire restored snapshot matched the pre-write state.
+- Added `royalaxe set-brightness -value N -confirm` and an opt-in dashboard
+  control. Both refuse any model/firmware except XL98 0x0113 and never retry a
+  write automatically. `serve` remains read-only unless
+  `--allow-experimental-writes` is passed; the POST endpoint also requires a
+  confirmation header and same-origin JSON.
+- Corrected side-light speed decoding after hardware readback: the official
+  side-light getter uses the raw byte, while the main-light getter uses
+  `4 - byte` (the earlier shared decoder was wrong).
 
 ## 0.1.1 — release packaging
 

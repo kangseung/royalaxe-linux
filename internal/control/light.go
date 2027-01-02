@@ -1,0 +1,67 @@
+// Package control contains the first deliberately narrow,
+// hardware-validated write operations. It is separate from probe so the read
+// path cannot accidentally gain a SET command.
+package control
+
+import (
+	"encoding/hex"
+	"fmt"
+	"strings"
+
+	"github.com/kangseung/royalaxe-linux/internal/probe"
+	"github.com/kangseung/royalaxe-linux/internal/protocol"
+)
+
+const (
+	cmdSetLEDParam byte = 0x07
+
+	// The exact model/firmware pair for which main-light brightness was
+	// written, read back and restored in the 2027-01-02 hardware test.
+	validatedModelID = 932
+	validatedFW      = 0x0113
+
+	MainBrightnessCapability = "mainLight.brightness"
+)
+
+// MainBrightnessSupported is a conservative gate. The official HnG2 setter
+// covers more modes and models, but only this XL98 firmware was actually
+// written to in the lab.
+func MainBrightnessSupported(s probe.Snapshot) bool {
+	return s.ModelID != nil && *s.ModelID == validatedModelID &&
+		s.Firmware != nil && *s.Firmware == validatedFW &&
+		s.MainLight != nil
+}
+
+func AddCapabilities(s *probe.Snapshot) {
+	if MainBrightnessSupported(*s) {
+		s.WriteCapabilities = []string{MainBrightnessCapability}
+	} else {
+		s.WriteCapabilities = nil
+	}
+}
+
+// MainBrightnessFrame builds the same frame as HnG2.setLightSetting for an
+// existing main-light state while preserving mode, speed, option and RGB.
+// The official setter uses checksum type BIT8, unlike the GET commands.
+func MainBrightnessFrame(light *probe.LightState, brightness int) ([protocol.ReportSize]byte, error) {
+	var frame [protocol.ReportSize]byte
+	if light == nil || brightness < 1 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	if light.Speed < 0 || light.Speed > 4 {
+		return frame, fmt.Errorf("speed %d is outside 0..4", light.Speed)
+	}
+	rgb := strings.TrimPrefix(strings.ToUpper(light.RGB), "#")
+	b, err := hex.DecodeString(rgb)
+	if err != nil || len(b) != 3 {
+		return frame, fmt.Errorf("invalid RGB %q", light.RGB)
+	}
+	frame[0] = cmdSetLEDParam
+	frame[1] = byte(light.Mode)
+	frame[2] = byte(4 - light.Speed) // official setter stores MAXSPEED - speed
+	frame[3] = byte(brightness)
+	frame[4] = byte(light.Option)
+	frame[5], frame[6], frame[7] = b[0], b[1], b[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
+}

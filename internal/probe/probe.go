@@ -55,6 +55,9 @@ type Snapshot struct {
 	Errors      []string          `json:"errors,omitempty"`
 	CapturedAt  string            `json:"capturedAt"`
 	ReadOnly    bool              `json:"readOnly"`
+	// WriteCapabilities is filled by control.AddCapabilities after a read;
+	// probe itself never performs a write.
+	WriteCapabilities []string `json:"writeCapabilities,omitempty"`
 }
 
 var lightModeNames = map[int]string{
@@ -178,19 +181,25 @@ func ReadSnapshot(t protocol.Transport) Snapshot {
 	// official front end; its getter leaves it zero. (The SET side uses
 	// byte 1 for the new light mode.)
 	if resp, ok := query("GET_LEDPARAM", protocol.CmdGetLEDParam, 0); ok {
-		snap.MainLight = parseLight(resp)
+		snap.MainLight = parseLight(resp, true)
 	}
 	if resp, ok := query("GET_SLEDPARAM", protocol.CmdGetSLEDParam, 0); ok {
-		snap.SideLight = parseLight(resp)
+		// The official main-light getter returns MAXSPEED - raw[2]; the
+		// side-light getter returns raw[2] directly. Verified against the
+		// HnG2 getSLEDParam code and the XL98 USB capture.
+		snap.SideLight = parseLight(resp, false)
 	}
 	return snap
 }
 
-func parseLight(resp []byte) *LightState {
+func parseLight(resp []byte, invertSpeed bool) *LightState {
 	if len(resp) < 8 {
 		return nil
 	}
-	speed := 4 - int(resp[2])
+	speed := int(resp[2])
+	if invertSpeed {
+		speed = 4 - speed
+	}
 	return &LightState{
 		Mode:       int(resp[1]),
 		ModeName:   LightModeName(int(resp[1])),

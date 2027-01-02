@@ -1,8 +1,9 @@
-# Windows 只读验证探针
+# Windows 验证探针
 
 正式目标是 Linux，但仓库的 `hidraw` 包在 Windows 上有一个同语义的只读实现。
-它用于先在当前 Windows 机器上验证 E75 / XL98 的读取协议，不应被宣传成 Windows
-客户端替代品。
+它最初用于在 Windows 上验证读取协议，并已完成 XL98 真机读取；不应被宣传成
+Windows 客户端替代品。默认只读，只有显式加 `--allow-experimental-writes` 或
+`set-brightness -confirm` 才对已验证的 XL98 / 固件 0x0113 开放主灯亮度写入。
 
 ## 运行
 
@@ -12,6 +13,12 @@
 go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
 .\dist\royalaxe-windows-amd64.exe devices --json
 .\dist\royalaxe-windows-amd64.exe probe --json > snapshot.json
+```
+
+主灯亮度写入（已实机验证 4→3→4；不要用于其他固件）：
+
+```powershell
+.\dist\royalaxe-windows-amd64.exe set-brightness -value 3 -confirm
 ```
 
 如果 `devices` 没有候选，先运行 `.\dist\royalaxe-windows-amd64.exe devices --all-hid`
@@ -32,10 +39,12 @@ go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
 - 用 `CreateFileW` 打开 HID collection，`HidD_GetAttributes` 得到 VID/PID，
   `HidD_GetProductString` 得到显示名；
 - `HidD_GetPreparsedData` + `HidP_GetCaps` 读取顶层 Usage Page / Usage 和
-  Feature Report 长度，只把 `0xffff:2` 当作配置接口；
+  Feature Report 长度，只把 `0xffff:2` 当作配置接口；`HIDP_STATUS_SUCCESS` 是
+  `0x00110000` 而不是 0，修正后真机上只选出 `MI_02` 一个候选；
 - `HidD_SetFeature` 发送 `0x00 + 64 字节`，`HidD_GetFeature` 读取 65 字节；
 - 发送和等待回声的逻辑复用 `internal/protocol`，查询字节与 Linux 完全相同；
-- 只有 GET 命令，没有 SET / 宏 / 固件 / 刷机代码。
+- `probe` 只有 GET；`set-brightness -confirm` 是唯一 SET 路径，默认关闭并限制在
+  已验证的 XL98 / 固件 0x0113 主灯亮度。没有宏、固件、刷机或批量写入。
 
 本机自动测试会实际调用 Windows 枚举 API，确认它能返回本机 HID 接口并记录数量；
 如果拦截或权限策略让它失败，测试会报错。仓库不会尝试绕过 Windows 对系统键盘

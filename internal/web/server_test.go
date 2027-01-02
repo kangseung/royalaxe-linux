@@ -24,6 +24,40 @@ func TestInfoReportsReadOnly(t *testing.T) {
 	}
 }
 
+func TestWriteEndpointIsDisabledByDefault(t *testing.T) {
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/light/brightness", strings.NewReader(`{"node":"x","brightness":3}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Royalaxe-Write", "confirm")
+	New("test").ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 without allow-writes", rr.Code)
+	}
+}
+
+func TestWriteEndpointRequiresConfirmationHeader(t *testing.T) {
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/light/brightness", strings.NewReader(`{"node":"x","brightness":3}`))
+	req.Header.Set("Content-Type", "application/json")
+	NewWithOptions("test", Options{AllowWrites: true}).ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 without confirmation header", rr.Code)
+	}
+}
+
+func TestInfoReflectsOptInWrites(t *testing.T) {
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/info", nil)
+	NewWithOptions("test", Options{AllowWrites: true}).ServeHTTP(rr, req)
+	var got map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["writeEnabled"] != true || got["mode"] != "read-and-validated-write" {
+		t.Fatalf("unexpected info: %#v", got)
+	}
+}
+
 func TestSnapshotRejectsEmptyNode(t *testing.T) {
 	for _, path := range []string{"/api/snapshot", "/api/snapshot?node="} {
 		rr := httptest.NewRecorder()

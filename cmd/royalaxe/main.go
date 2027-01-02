@@ -18,13 +18,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kangseung/royalaxe-linux/internal/control"
 	"github.com/kangseung/royalaxe-linux/internal/devices"
 	"github.com/kangseung/royalaxe-linux/internal/hidraw"
 	"github.com/kangseung/royalaxe-linux/internal/probe"
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.1.1-dev"
+var version = "0.2.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -38,6 +39,8 @@ func main() {
 		err = runDevices(args)
 	case "probe":
 		err = runProbe(args)
+	case "set-brightness":
+		err = runSetBrightness(args)
 	case "serve":
 		err = runServe(args)
 	case "version", "--version", "-V":
@@ -61,6 +64,8 @@ func usage() {
 Usage:
   royalaxe devices [-json] [--all-hid]      List ROYALAXE configuration interfaces
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
+  royalaxe set-brightness -value 1..4 -confirm [-device id] [-json]
+                                               One validated main-light write
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
   royalaxe version
@@ -196,12 +201,71 @@ func runProbe(args []string) error {
 	snap := probe.ReadSnapshot(dev)
 	snap.Path = chosen.Node
 	snap.DeviceName = chosen.Name
+	control.AddCapabilities(&snap)
 	if *asJSON {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		return enc.Encode(snap)
 	}
 	printSnapshot(snap)
+	return nil
+}
+
+func runSetBrightness(args []string) error {
+	fs := flag.NewFlagSet("set-brightness", flag.ContinueOnError)
+	value := fs.Int("value", -1, "main-light brightness, 1 through 4")
+	confirm := fs.Bool("confirm", false, "confirm this single main-light write")
+	device := fs.String("device", "", "hidraw node name or full device path")
+	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if !*confirm {
+		return errors.New("refusing to write: this sends one main-light SET; rerun with -confirm only after reading the safety notes")
+	}
+	if *value < 1 || *value > 4 {
+		return errors.New("-value must be between 1 and 4")
+	}
+	items, err := candidateDevices()
+	if err != nil {
+		return err
+	}
+	var chosen *deviceJSON
+	for i := range items {
+		if *device == "" || *device == filepath.Base(items[i].Node) || *device == items[i].Node {
+			chosen = &items[i]
+			break
+		}
+	}
+	if chosen == nil {
+		return errors.New("no supported ROYALAXE vendor configuration interface found")
+	}
+	dev, err := hidraw.Open(chosen.Node)
+	if err != nil {
+		return err
+	}
+	defer dev.Close()
+	before := probe.ReadSnapshot(dev)
+	before.Path, before.DeviceName = chosen.Node, chosen.Name
+	control.AddCapabilities(&before)
+	if len(before.Errors) != 0 {
+		return fmt.Errorf("refusing to write: preflight reads failed: %v", before.Errors)
+	}
+	if !control.MainBrightnessSupported(before) {
+		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light brightness is validated")
+	}
+	old := before.MainLight.Brightness
+	after, err := control.SetMainBrightness(dev, &before, *value)
+	if err != nil {
+		return err
+	}
+	after.Path, after.DeviceName = chosen.Node, chosen.Name
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(after)
+	}
+	fmt.Printf("主灯亮度已更新: %d -> %d（已等待、回读验证为 %d）\n", old, *value, after.MainLight.Brightness)
 	return nil
 }
 
@@ -239,6 +303,9 @@ func printSnapshot(s probe.Snapshot) {
 			fmt.Println("  -", e)
 		}
 	}
+	if len(s.WriteCapabilities) > 0 {
+		fmt.Printf("写入能力: %s（实验性，仅限已验证的型号/固件）\n", strings.Join(s.WriteCapabilities, ", "))
+	}
 	fmt.Println("模式: 只读（未发送任何 SET 命令）")
 }
 
@@ -254,6 +321,7 @@ func runServe(args []string) error {
 	addr := fs.String("addr", "127.0.0.1:8787", "loopback listen address")
 	noOpen := fs.Bool("no-open", false, "do not open the dashboard in a browser")
 	asJSON := fs.Bool("json", false, "print a JSON startup record")
+	allowWrites := fs.Bool("allow-experimental-writes", false, "enable the one validated main-light brightness write")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -274,13 +342,17 @@ func runServe(args []string) error {
 	defer ln.Close()
 	url := "http://" + ln.Addr().String() + "/"
 	if *asJSON {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": true})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"url": url, "version": version, "readOnly": !*allowWrites, "writeEnabled": *allowWrites})
 	} else {
-		fmt.Printf("ROYALAXE Linux %s 只读仪表盘: %s\n", version, url)
+		if *allowWrites {
+			fmt.Printf("ROYALAXE Linux %s 仪表盘（只读 + 实验性主灯亮度写入）: %s\n", version, url)
+		} else {
+			fmt.Printf("ROYALAXE Linux %s 只读仪表盘: %s\n", version, url)
+		}
 		fmt.Println("按 Ctrl+C 退出。")
 	}
 	server := &http.Server{
-		Handler:           web.New(version),
+		Handler:           web.NewWithOptions(version, web.Options{AllowWrites: *allowWrites}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	errCh := make(chan error, 1)

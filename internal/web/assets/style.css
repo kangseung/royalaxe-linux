@@ -213,6 +213,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .metric span { display: block; color: var(--faint); font-size: 10px; }
 .metric strong { display: block; margin-top: 6px; font-family: "JetBrains Mono", Consolas, monospace; font-size: 13px; font-weight: 500; }
 .light-empty { display: grid; place-items: center; min-height: 204px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--faint); font-size: 13px; }
+.brightness-control { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ffffff0c; color: var(--muted); font-size: 12px; }
+.brightness-control small { display: block; margin-bottom: 2px; color: #b59b6b; font-family: "JetBrains Mono", Consolas, monospace; font-size: 9px; letter-spacing: 0.08em; }
+.brightness-buttons { display: flex; gap: 6px; }
+.brightness-button { width: 29px; height: 29px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--muted); background: #ffffff05; cursor: pointer; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; }
+.brightness-button:hover { border-color: #f2b84b88; color: var(--text); }
+.brightness-button.active { border-color: var(--accent); color: #1b1508; background: var(--accent); font-weight: 700; }
+.brightness-button:disabled { opacity: 0.45; cursor: wait; }
 .options-panel { display: flex; flex-wrap: wrap; gap: 8px; padding: 17px; border: 1px solid var(--line); border-radius: var(--radius); background: #151512; }
 .option-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid #ffffff0d; border-radius: 999px; color: var(--muted); background: #ffffff04; font-size: 12px; }
 .option-chip::before { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); content: ""; }

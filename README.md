@@ -1,6 +1,6 @@
 # ROYALAXE Linux
 
-面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.1.1 只读预览**：
+面向 ROYALAXE（御斧）键盘的独立 Linux 客户端项目。当前是 **v0.2.0 只读 + 已验证亮度写入预览**：
 不依赖 Wine 或官方 Electron 外壳，通过 Linux `hidraw` 直接读取键盘状态，并在
 本机回环地址提供一个网页仪表盘。
 
@@ -20,17 +20,19 @@
 | 发现 ROYALAXE 的 vendor HID 配置接口 | 已实现 |
 | 只读：固件、电量、回报率、配置档、键盘选项 | 已实现；**2027-01-02 在 XL98 USB / 固件 0x0113 上 8/8 成功，连续 5 次一致** |
 | 只读：主灯、侧灯当前模式 / 速度 / 亮度 / 颜色 | 已实现；同一 XL98 实机读取成功 |
+| 主灯亮度写入（仅 XL98 / 固件 0x0113） | **已实机写入并恢复 4→3→4**；默认关闭，需显式开启实验写入 |
 | Linux amd64 / arm64 单文件构建 | 已交叉编译，静态链接、无 CGO |
 | Windows 只读开发探针（可选） | 已实现 SetupAPI/HID 枚举，并已用它完成 XL98 真机验证；不是正式发布目标 |
 | 本机网页仪表盘与 JSON 导出 | 已实现，用模拟数据在无头浏览器中做过截图验证 |
-| 修改灯效、改键、宏、屏幕、刷新率 | **尚未实现**，不会在这个预览版里偷偷发送 SET 命令 |
+| 其他灯效修改、改键、宏、屏幕、刷新率 | **尚未实现**，也没有发送这些 SET 的代码路径 |
 | 蓝牙 GATT / 官方账号 / 云灯效 / OTA | 未实现，也不在本次只读里程碑内 |
 
 现已读取到实物 **ROYALAXE XL98** 的 64 字节 Feature Report 应答：USB
 `0x3151:0x4015`，型号 ID `932`，固件 `0x0113`。连续五次 `probe` 的 8 个 GET
 全部成功且解码一致，详见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
-Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75、2.4G
-接收器、设置写入等还没有真机结果。因此当前版本仍是**只读预览**，不是完整替代品。
+Linux 主机上的构建已验证，但真机连接仍是在 Windows 开发探针上完成的；E75 和
+2.4G 接收器还没有真机结果。**默认仍只读**；只有显式开启实验写入之后，才会发送
+一个已在 XL98 / 固件 0x0113 上验证过的主灯亮度 SET。它不是完整替代品。
 
 ## 为什么重写而不是把 Mac 版搬过来
 
@@ -68,6 +70,8 @@ sudo udevadm trigger --subsystem-match=hidraw
 ./royalaxe serve
 # 不想自动开浏览器：
 ./royalaxe serve --no-open
+# 只有已验证的 XL98 / 固件 0x0113 才可显式开启主灯亮度写入：
+./royalaxe serve --allow-experimental-writes
 ```
 
 从源码构建和测试：
@@ -75,22 +79,23 @@ sudo udevadm trigger --subsystem-match=hidraw
 ```bash
 go test ./...
 go vet ./...
-make linux-amd64 VERSION=0.1.1
-make linux-arm64 VERSION=0.1.1
+make linux-amd64 VERSION=0.2.0
+make linux-arm64 VERSION=0.2.0
 ```
 
-`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.1.1` 标签后，由
+`make` 生成在 `dist/`（未纳入 Git）。也可以在推送 `v0.2.0` 标签后，由
 [.github/workflows/release.yml](.github/workflows/release.yml) 构建 tar.gz 和 SHA-256，
 并创建一个 prerelease。
 
 （源码构建产物名带架构后缀，例如 `dist/royalaxe-linux-amd64`；发布 tar.gz 内统一叫
 `royalaxe`。上面快速开始使用的是后者。）
 
-### 先在 Windows 上做只读验证（可选）
+### 先在 Windows 上做验证（可选）
 
-如果你暂时没有 Linux 测试机，仓库里的同一个只读探针也可以在本机 Windows 上编译
-运行，用来先验证 E75/XL98 的 GET 协议。它不是最终发布目标，不会出现在 Linux
-发布 tar.gz 里；不会打开蓝牙，也不会写入。
+如果你暂时没有 Linux 测试机，仓库里的同一个探针也可以在本机 Windows 上编译运行。
+默认只读，用来先验证 E75/XL98 的 GET 协议；只有加 `--allow-experimental-writes`
+或使用 `set-brightness -confirm` 才会写入已验证的 XL98 主灯亮度。它不是最终发布
+目标，不会出现在 Linux 发布 tar.gz 里，也不会打开蓝牙。
 
 ```powershell
 go build -o .\dist\royalaxe-windows-amd64.exe .\cmd\royalaxe
@@ -119,7 +124,7 @@ A98、F75、K68 等。`GET_INFOR (0x8f)` 的返回 ID 决定实际型号；仅�
 macOS 支持表的 `0x3151:0x401x` 不同。这个有线入口暂时列为实验候选，不能保证
 能读出数据。蓝牙和不在型号表里的贴牌固件不在当前范围内。
 
-## 这个只读预览到底发送什么
+## 默认发送什么，以及唯一开放的写入
 
 只发送下列 GET 命令：
 
@@ -128,21 +133,36 @@ macOS 支持表的 `0x3151:0x401x` 不同。这个有线入口暂时列为实验
 
 每条命令是 64 字节 Feature Report payload，由内核加上 report ID 0；校验和放在
 byte 7，等待 8 ms 后读取 65 字节 Feature Report，只接受首字节回声等于命令码的
-应答。`probe` 与仪表盘的唯一区别是显示格式，它们调用同一个只读函数。
-没有 `SET_*` 命令、没有固件写入、没有设备重置、没有原始写接口。
+应答。`probe` 与仪表盘的读取部分调用同一个只读函数。默认的 `serve` / `probe`
+没有 SET 代码路径、没有固件写入、没有设备重置、没有原始写接口。
 
-写入没有开放不是因为界面没做，而是因为公开发表的同系列协议测试（Y98/D98）
-报告过：固件在把设置写入 Flash 时收到后续命令，可能让配置通道卡住，严重时需断电。
-在真实的 E75/XL98 上验证读写时序之前，发送写入命令是不负责任的。
+唯一例外是 **XL98、固件 0x0113 的主灯亮度**。在只读验证通过后，我用官方
+`HnG2.setLightSetting` 的相同布局发出一条 BIT8 校验的 `SET_LEDPARAM 0x07`，
+把亮度 4→3，完全静默 3 秒后回读为 3，再发送原始值恢复 4，并确认恢复后的完整快照
+与写入前一致。之后正式 CLI 和 opt-in Web API 也都完成了同一循环，没有卡死、掉线
+或需要断电。细节和边界见 [docs/HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md)。
+
+```bash
+# 单次写入：改变主灯亮度 4→3；只允许这个已验证型号/固件
+./royalaxe set-brightness -value 3 -confirm
+
+# 或者显式开启网页的写入开关；不加这个参数时始终只读
+./royalaxe serve --allow-experimental-writes
+```
+
+写入前会再次完整读取并检查 `GET_INFOR` + `GET_REV`；不匹配就拒绝。不知道结果时
+不会自动重试，也不会扩大成批量写入。其他型号、固件、侧灯、速度、模式、RGB、改键、
+宏、屏幕和刷机仍然只读或未实现。
 
 ## 项目结构
 
 ```text
-cmd/royalaxe/            命令行入口：devices / probe / serve
+cmd/royalaxe/            命令行入口：devices / probe / set-brightness / serve
 internal/devices/        型号 ID、PID 与显示名的可公开事实表
 internal/protocol/       64 字节帧、校验和、Feature Report 会话
 internal/hidraw/         Linux hidraw ioctl 与 HID report descriptor 解析
 internal/probe/          八个只读查询与应答解码（没有 SET）
+internal/control/        唯一已验证写入：XL98 主灯亮度帧、门控与回读
 internal/web/            嵌入二进制的本地网页仪表盘
 contrib/99-royalaxe.rules  hidraw udev 权限规则
 docs/                    静态分析、协议、支持列表与安全说明
@@ -162,7 +182,8 @@ docs/                    静态分析、协议、支持列表与安全说明
 - `GET_INFOR` 返回的型号 ID 是否与 `1784 (E75) / 932 或 1954 (XL98)` 匹配；
 - 哪些 GET 命令没有回声，或者应答长度/布局不同；
 - 灯效原始模式字节与官方界面显示是否一致；
-- 不发送任何 SET 的情况下，读操作后键盘是否保持正常。
+- 对尚未验证的型号/连接方式，先用 `probe`（不发 SET）确认读操作后键盘正常；
+  不要直接换成写入命令。
 
 ## 许可与安全
 
@@ -173,4 +194,5 @@ docs/                    静态分析、协议、支持列表与安全说明
 - 本地仪表盘没有登录机制，**只应绑定回环地址**；不要把 `serve` 暴露到公网。
   安全模型见 [SECURITY.md](SECURITY.md)。
 
-这不是官方 Linux 客户端，也不承诺固件兼容性。先读状态，再谈写入。
+这不是官方 Linux 客户端，也不承诺固件兼容性。默认只读；每个新增写入都必须有
+实机往返证据后再开放。
