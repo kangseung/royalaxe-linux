@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 — side-light AlwaysOn color validation
+
+- Validated the side-light non-dazzle AlwaysOn branch on XL98 firmware 0x0113:
+  option 8→7, RGB #FAFFFA→#0000FF, mode 1, brightness 4, speed field 0, then
+  restored the original side-light state exactly.
+- Added `royalaxe set-side-solid -color RRGGBB -confirm` and
+  `/api/light/side-solid`; the side-light card now has its own color input and
+  “设为常亮” button when the validated capability is present.
+- The UI now derives all validated control visibility from the per-light
+  `writeCapabilities` list. Side-light other modes and speed remain untested.
+
 ## 0.7.0 — Breath mode validation
 
 - Validated the official non-dazzle `LightBreath` branch on XL98 firmware 0x0113:

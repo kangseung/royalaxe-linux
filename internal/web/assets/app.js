@@ -192,10 +192,15 @@
     $("snapshot-subtitle").textContent = modelBits.join(" · ");
   }
 
-  function lightCard(kind, light, target, allowBrightnessWrite = false, allowSpeedWrite = false, allowSolidWrite = false, allowBreathWrite = false) {
+  function lightCard(kind, light, target, writeCapabilities = []) {
     if (!light) return `<div class="light-empty">没有读到 ${escapeHTML(kind)} 状态</div>`;
     const color = /^#[0-9a-f]{6}$/i.test(light.rgb) ? light.rgb : "#282822";
     const targetName = target === "main" ? "主灯" : "侧灯";
+    const capabilityPrefix = target === "main" ? "mainLight" : "sideLight";
+    const allowBrightnessWrite = writeCapabilities.includes(`${capabilityPrefix}.brightness`);
+    const allowSpeedWrite = writeCapabilities.includes(`${capabilityPrefix}.speed`);
+    const allowSolidWrite = writeCapabilities.includes(`${capabilityPrefix}.alwaysOn`);
+    const allowBreathWrite = writeCapabilities.includes(`${capabilityPrefix}.breath`);
     const brightnessButtons = [1, 2, 3, 4].map((value) => {
       const active = value === light.brightness;
       return `<button type="button" class="brightness-button${active ? " active" : ""}" data-target="${target}" data-brightness="${value}" aria-pressed="${active}" aria-label="${targetName}亮度 ${value}"${state.writeBusy ? " disabled" : ""}>${value}</button>`;
@@ -211,11 +216,11 @@
       ? `<div class="brightness-control"><span><small>已验证写入</small>主灯速度</span><span class="brightness-buttons" role="group" aria-label="主灯速度">${speedButtons}</span></div>`
       : "";
     const presetButtons = [
-      allowSolidWrite ? `<button id="set-main-solid" type="button" class="ghost-button">设为常亮</button>` : "",
-      allowBreathWrite ? `<button id="set-main-breath" type="button" class="ghost-button">设为呼吸</button>` : "",
+      allowSolidWrite ? `<button id="set-${target}-solid" type="button" class="ghost-button">设为常亮</button>` : "",
+      allowBreathWrite ? `<button id="set-${target}-breath" type="button" class="ghost-button">设为呼吸</button>` : "",
     ].join("");
     const presetEditor = allowSolidWrite || allowBreathWrite
-      ? `<div class="brightness-control"><span><small>已验证写入</small>主灯模式预设</span><span class="solid-controls"><input id="main-solid-color" type="color" value="${color}" aria-label="主灯模式预设颜色">${presetButtons}</span></div>`
+      ? `<div class="brightness-control"><span><small>已验证写入</small>${targetName}模式预设</span><span class="solid-controls"><input id="${target}-solid-color" type="color" value="${color}" aria-label="${targetName}模式预设颜色">${presetButtons}</span></div>`
       : "";
     return `<article class="light-card" style="--glow:${color}">
       <div class="light-top">
@@ -236,14 +241,10 @@
     renderDevices();
     renderStats(snapshot, device);
     const capabilities = Array.isArray(snapshot.writeCapabilities) ? snapshot.writeCapabilities : [];
-    const canWriteMain = state.writeEnabled && capabilities.includes("mainLight.brightness");
-    const canWriteSide = state.writeEnabled && capabilities.includes("sideLight.brightness");
-    const canWriteMainSpeed = state.writeEnabled && capabilities.includes("mainLight.speed");
-    const canWriteMainAlwaysOn = state.writeEnabled && capabilities.includes("mainLight.alwaysOn");
-    const canWriteMainBreath = state.writeEnabled && capabilities.includes("mainLight.breath");
-    const canWrite = canWriteMain || canWriteSide || canWriteMainSpeed || canWriteMainAlwaysOn || canWriteMainBreath;
-    $("lighting-panel").innerHTML = lightCard("主灯效", snapshot.mainLight, "main", canWriteMain, canWriteMainSpeed, canWriteMainAlwaysOn, canWriteMainBreath) +
-      lightCard("侧灯效", snapshot.sideLight, "side", canWriteSide);
+    const writableCapabilities = state.writeEnabled ? capabilities : [];
+    const canWrite = writableCapabilities.length > 0;
+    $("lighting-panel").innerHTML = lightCard("主灯效", snapshot.mainLight, "main", writableCapabilities) +
+      lightCard("侧灯效", snapshot.sideLight, "side", writableCapabilities);
     $("lighting-panel").querySelectorAll("button[data-brightness]").forEach((button) => {
       button.addEventListener("click", () => setBrightness(button.dataset.target, Number(button.dataset.brightness)));
     });
@@ -252,6 +253,7 @@
     });
     $("set-main-solid")?.addEventListener("click", setMainSolid);
     $("set-main-breath")?.addEventListener("click", setMainBreath);
+    $("set-side-solid")?.addEventListener("click", setSideSolid);
     $("snapshot-pill").textContent = canWrite ? "只读 + 已验证写入" : "只读";
 
     const options = snapshot.keyboardOptions;
@@ -457,16 +459,53 @@
     }
   }
 
+  async function setSideSolid() {
+    if (!state.writeEnabled || !state.snapshot || state.writeBusy || !state.snapshot.sideLight) return;
+    if (!Array.isArray(state.snapshot.writeCapabilities) ||
+        !state.snapshot.writeCapabilities.includes("sideLight.alwaysOn")) return;
+    const colorInput = $("side-solid-color");
+    const color = (colorInput?.value || "").toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(color)) return;
+    const brightness = state.snapshot.sideLight.brightness;
+    const confirmed = window.confirm(
+      `即将把侧灯切换为常亮，颜色 ${color}，亮度 ${brightness}。\n\n` +
+      "写入后程序会至少 3 秒不发送任何命令，再回读状态。\n不会发送其他写入。继续？"
+    );
+    if (!confirmed) return;
+    state.writeBusy = true;
+    $("lighting-panel").querySelectorAll("button[data-brightness],button[data-speed],#set-main-solid,#set-main-breath,#set-side-solid").forEach((button) => { button.disabled = true; });
+    try {
+      const response = await fetch("/api/light/side-solid", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Royalaxe-Write": "confirm" },
+        body: JSON.stringify({ node: state.snapshot.path, color, brightness }),
+      });
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error(`服务返回 HTTP ${response.status}`); }
+      if (!response.ok) throw new Error(payload.error || `写入失败（HTTP ${response.status}）`);
+      state.snapshot = payload;
+      renderSnapshot(payload);
+      showOnly("snapshot");
+      toast(`侧灯已设为常亮：${color}`);
+    } catch (error) {
+      toast("写入未确认：" + error.message);
+    } finally {
+      state.writeBusy = false;
+      $("lighting-panel").querySelectorAll("button[data-brightness],button[data-speed],#set-main-solid,#set-main-breath,#set-side-solid").forEach((button) => { button.disabled = false; });
+    }
+  }
+
   requestJSON("/api/info").then((info) => {
     $("app-version").textContent = "v" + info.version;
     state.writeEnabled = Boolean(info.writeEnabled);
     $("mode-pill-text").textContent = state.writeEnabled ? "只读 + 实验性写入" : "只读预览";
     $("mode-eyebrow").textContent = state.writeEnabled ? "READ + VALIDATED WRITE · FIELD TEST BUILD" : "READ-ONLY · FIELD TEST BUILD";
     $("write-mode-note").textContent = state.writeEnabled
-      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 主灯/侧灯亮度、主灯速度、常亮与呼吸模式；改键、宏和其他写入未开放。"
+      ? "写入仅限已实机验证的 XL98 / 固件 0x0113 亮度、主灯速度、主灯模式颜色和侧灯常亮颜色；改键、宏和其他写入未开放。"
       : "默认只读；只有显式开启实验写入后，才会发送已验证的灯光 SET。";
     $("write-note").textContent = state.writeEnabled
-      ? "主灯/侧灯亮度、主灯速度、常亮与呼吸模式已实测；改键、宏、屏幕与刷机仍未开放。"
+      ? "主灯/侧灯亮度、主灯速度、主灯常亮/呼吸与侧灯常亮颜色已实测；改键、宏、屏幕与刷机仍未开放。"
       : "改键、宏、屏幕与刷机尚未开放。";
     document.title = state.writeEnabled ? "ROYALAXE Linux · 读取与已验证写入" : "ROYALAXE Linux · 只读仪表盘";
     if (state.snapshot) renderSnapshot(state.snapshot);

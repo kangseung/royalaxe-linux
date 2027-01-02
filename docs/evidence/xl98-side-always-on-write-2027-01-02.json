@@ -1,0 +1,49 @@
+{
+  "description": "Real-hardware XL98 side-light non-dazzle AlwaysOn color experiment, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "sideLight.alwaysOn",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_SLEDPARAM 0x08",
+  "requested": {
+    "mode": 1,
+    "option": 7,
+    "rgb": "#0000FF",
+    "brightness": 4
+  },
+  "frameSideAlwaysOnBlueFirst9Hex": "08010004070000ffec",
+  "restoreFrameFirst9Hex": "0801000408fafffaf7",
+  "before": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "afterWrite": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 7,
+    "rgb": "#0000FF"
+  },
+  "afterRestore": {
+    "mode": 1,
+    "modeName": "常亮",
+    "speed": 0,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#FAFFFA"
+  },
+  "rawSideLightBefore": "8801000408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawSideLightAfterWrite": "88010004070000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawSideLightAfterRestore": "8801000408fafffa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "stateSameAfterRestoreExceptTimeAndPath": true,
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": [],
+  "note": "Production set-side-solid CLI and the opt-in /api/light/side-solid endpoint each repeated the color write and restored the original side-light state."
+}

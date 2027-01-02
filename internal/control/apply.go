@@ -259,3 +259,62 @@ func SetMainBreath(t protocol.Transport, before *probe.Snapshot, color string, b
 	}
 	return after, nil
 }
+
+// SetSideAlwaysOn switches the side light to the official non-dazzle AlwaysOn
+// branch with the chosen RGB and current-style brightness. It is validated
+// only on XL98 firmware 0x0113.
+func SetSideAlwaysOn(t protocol.Transport, before *probe.Snapshot, color string, brightness int) (probe.Snapshot, error) {
+	if !SideAlwaysOnSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("side-light AlwaysOn write is not validated for this model/firmware")
+	}
+	wantRGB, err := normalizedRGB(color)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	frame, err := SideAlwaysOnFrame(wantRGB, brightness)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send side-light AlwaysOn write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.SideLight == nil {
+		return after, fmt.Errorf("readback did not contain side-light state")
+	}
+	if after.SideLight.Mode != 1 || after.SideLight.Option != 7 ||
+		after.SideLight.Brightness != brightness || after.SideLight.RGB != wantRGB {
+		return after, fmt.Errorf("readback side-light mode/color/brightness did not match the validated AlwaysOn request")
+	}
+	return after, nil
+}
+
+// RestoreSideLight is a hardware-lab helper: it sends the exact frame for a
+// previously captured side-light state and verifies readback equality.
+func RestoreSideLight(t protocol.Transport, original *probe.LightState) (probe.Snapshot, error) {
+	if original == nil {
+		return probe.Snapshot{}, fmt.Errorf("no original side-light state")
+	}
+	frame, err := SideStateFrame(original)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send side-light restore: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.SideLight == nil || *after.SideLight != *original {
+		return after, fmt.Errorf("readback did not match the original side-light state")
+	}
+	return after, nil
+}

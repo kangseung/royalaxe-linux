@@ -26,6 +26,7 @@ const (
 	MainSpeedCapability      = "mainLight.speed"
 	MainAlwaysOnCapability   = "mainLight.alwaysOn"
 	MainBreathCapability     = "mainLight.breath"
+	SideAlwaysOnCapability   = "sideLight.alwaysOn"
 )
 
 func validatedDevice(s probe.Snapshot) bool {
@@ -56,6 +57,10 @@ func MainBreathSupported(s probe.Snapshot) bool {
 	return validatedDevice(s) && s.MainLight != nil
 }
 
+func SideAlwaysOnSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.SideLight != nil
+}
+
 func AddCapabilities(s *probe.Snapshot) {
 	var capabilities []string
 	if MainBrightnessSupported(*s) {
@@ -72,6 +77,9 @@ func AddCapabilities(s *probe.Snapshot) {
 	}
 	if MainBreathSupported(*s) {
 		capabilities = append(capabilities, MainBreathCapability)
+	}
+	if SideAlwaysOnSupported(*s) {
+		capabilities = append(capabilities, SideAlwaysOnCapability)
 	}
 	s.WriteCapabilities = capabilities
 }
@@ -194,4 +202,27 @@ func MainBreathFrame(color string, brightness, speed int) ([protocol.ReportSize]
 	frame[5], frame[6], frame[7] = rgb[0], rgb[1], rgb[2]
 	protocol.Finalize(&frame, protocol.ChecksumBit8)
 	return frame, nil
+}
+
+// SideAlwaysOnFrame builds the official side-light non-dazzle AlwaysOn form:
+// SET_SLEDPARAM, mode 1, raw speed 0, chosen brightness, option 7 and RGB.
+func SideAlwaysOnFrame(color string, brightness int) ([protocol.ReportSize]byte, error) {
+	var frame [protocol.ReportSize]byte
+	if brightness < 1 || brightness > 4 {
+		return frame, fmt.Errorf("brightness must be between 1 and 4")
+	}
+	rgb, err := parseRGB(color)
+	if err != nil {
+		return frame, err
+	}
+	frame[0], frame[1], frame[2], frame[3], frame[4] = cmdSetSLEDParam, 1, 0, byte(brightness), 7
+	frame[5], frame[6], frame[7] = rgb[0], rgb[1], rgb[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
+}
+
+// SideStateFrame rebuilds the side-light setter payload from a complete state.
+// It is used only by the reversible hardware lab to restore the captured state.
+func SideStateFrame(light *probe.LightState) ([protocol.ReportSize]byte, error) {
+	return brightnessFrame(cmdSetSLEDParam, light, light.Brightness, false)
 }

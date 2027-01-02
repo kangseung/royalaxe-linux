@@ -7,8 +7,8 @@ It sends HID Feature Reports only to a hidraw interface whose USB/HID identity
 is in its small ROYALAXE allow-list and whose report descriptor has the vendor
 collection usage (`0xffff:2`).
 
-Validated writes on XL98 firmware 0x0113 are main-light brightness, side-light
-brightness, main-light speed and the main-light AlwaysOn/Breath mode/color. All are
+Validated writes on XL98 firmware 0x0113 are main/side-light brightness,
+main-light speed, main-light AlwaysOn/Breath color and side-light AlwaysOn color. All are
 closed by default and require either a confirmed CLI command or a dashboard started with
 `--allow-experimental-writes` plus the explicit write header. Each waits three
 seconds with no commands, then reads back. Other lighting fields, firmware

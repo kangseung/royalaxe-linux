@@ -130,3 +130,16 @@ func TestMainBreathFrame(t *testing.T) {
 		}
 	}
 }
+
+func TestSideAlwaysOnFrame(t *testing.T) {
+	frame, err := SideAlwaysOnFrame("#0000FF", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [9]byte{0x08, 0x01, 0x00, 0x04, 0x07, 0x00, 0x00, 0xff, 0xec}
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("side AlwaysOn frame[%d] = %#x, want %#x (header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+}
