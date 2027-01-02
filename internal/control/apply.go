@@ -117,3 +117,45 @@ func SetSideBrightness(t protocol.Transport, before *probe.Snapshot, brightness 
 	}
 	return after, nil
 }
+
+// SetMainSpeed changes only the main-light speed field and verifies the
+// readback. It has the same quiet period and no-retry rule as the brightness
+// operations.
+func SetMainSpeed(t protocol.Transport, before *probe.Snapshot, speed int) (probe.Snapshot, error) {
+	if !MainSpeedSupported(*before) {
+		return probe.Snapshot{}, fmt.Errorf("main-light speed write is not validated for this model/firmware")
+	}
+	if speed < 0 || speed > 4 {
+		return probe.Snapshot{}, fmt.Errorf("speed must be between 0 and 4")
+	}
+	if before.MainLight.Speed == speed {
+		after := *before
+		AddCapabilities(&after)
+		return after, nil
+	}
+	frame, err := MainSpeedFrame(before.MainLight, speed)
+	if err != nil {
+		return probe.Snapshot{}, err
+	}
+	if err := t.SendFeature(frame[:]); err != nil {
+		return probe.Snapshot{}, fmt.Errorf("send main-light speed write: %w", err)
+	}
+	time.Sleep(PostWriteSilence)
+	if err := WaitReady(t); err != nil {
+		return probe.Snapshot{}, err
+	}
+	after := probe.ReadSnapshot(t)
+	AddCapabilities(&after)
+	if after.MainLight == nil {
+		return after, fmt.Errorf("readback did not contain main-light state")
+	}
+	if after.MainLight.Speed != speed {
+		return after, fmt.Errorf("readback speed is %d, wanted %d", after.MainLight.Speed, speed)
+	}
+	sameOtherFields := *after.MainLight
+	sameOtherFields.Speed = before.MainLight.Speed
+	if sameOtherFields != *before.MainLight {
+		return after, fmt.Errorf("readback changed fields other than speed")
+	}
+	return after, nil
+}

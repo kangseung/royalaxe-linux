@@ -23,6 +23,7 @@ const (
 
 	MainBrightnessCapability = "mainLight.brightness"
 	SideBrightnessCapability = "sideLight.brightness"
+	MainSpeedCapability      = "mainLight.speed"
 )
 
 func validatedDevice(s probe.Snapshot) bool {
@@ -41,6 +42,10 @@ func SideBrightnessSupported(s probe.Snapshot) bool {
 	return validatedDevice(s) && s.SideLight != nil
 }
 
+func MainSpeedSupported(s probe.Snapshot) bool {
+	return validatedDevice(s) && s.MainLight != nil
+}
+
 func AddCapabilities(s *probe.Snapshot) {
 	var capabilities []string
 	if MainBrightnessSupported(*s) {
@@ -48,6 +53,9 @@ func AddCapabilities(s *probe.Snapshot) {
 	}
 	if SideBrightnessSupported(*s) {
 		capabilities = append(capabilities, SideBrightnessCapability)
+	}
+	if MainSpeedSupported(*s) {
+		capabilities = append(capabilities, MainSpeedCapability)
 	}
 	s.WriteCapabilities = capabilities
 }
@@ -88,6 +96,22 @@ func brightnessFrame(command byte, light *probe.LightState, brightness int, inve
 	frame[3] = byte(brightness)
 	frame[4] = byte(light.Option)
 	frame[5], frame[6], frame[7] = b[0], b[1], b[2]
+	protocol.Finalize(&frame, protocol.ChecksumBit8)
+	return frame, nil
+}
+
+// MainSpeedFrame changes only the main-light speed field. The official
+// getLightSetting result is MAXSPEED - raw[2], so the frame stores 4 - speed.
+// It preserves the current mode, brightness, option and RGB.
+func MainSpeedFrame(light *probe.LightState, speed int) ([protocol.ReportSize]byte, error) {
+	if light == nil || speed < 0 || speed > 4 {
+		return [protocol.ReportSize]byte{}, fmt.Errorf("speed must be between 0 and 4")
+	}
+	frame, err := MainBrightnessFrame(light, light.Brightness)
+	if err != nil {
+		return frame, err
+	}
+	frame[2] = byte(4 - speed)
 	protocol.Finalize(&frame, protocol.ChecksumBit8)
 	return frame, nil
 }

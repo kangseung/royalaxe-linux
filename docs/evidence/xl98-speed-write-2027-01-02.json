@@ -1,0 +1,40 @@
+{
+  "description": "Real-hardware XL98 main-light speed write/readback/restore test, 2027-01-02, USB. Sanitized: no device path or serial.",
+  "model": "XL98",
+  "modelId": 932,
+  "firmwareHex": "0x0113",
+  "operation": "mainLight.speed",
+  "postWriteSilenceSeconds": 3,
+  "checksumMode": "BIT8",
+  "command": "SET_LEDPARAM 0x07",
+  "before": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "afterWrite": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 3,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "afterRestore": {
+    "mode": 6,
+    "modeName": "雨滴",
+    "speed": 2,
+    "brightness": 4,
+    "option": 8,
+    "rgb": "#B4B4B4"
+  },
+  "rawMainLightBefore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterWrite": "8706010408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "rawMainLightAfterRestore": "8706020408b4b4b40000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "stateSameAfterRestoreExceptTimeAndPath": true,
+  "errorsAfterWrite": [],
+  "errorsAfterRestore": []
+}

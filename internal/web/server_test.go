@@ -45,6 +45,17 @@ func TestWriteEndpointRequiresConfirmationHeader(t *testing.T) {
 	}
 }
 
+func TestSpeedEndpointIsDisabledByDefault(t *testing.T) {
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/light/speed", strings.NewReader(`{"node":"x","speed":3}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Royalaxe-Write", "confirm")
+	New("test").ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 without allow-writes", rr.Code)
+	}
+}
+
 func TestInfoReflectsOptInWrites(t *testing.T) {
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/info", nil)

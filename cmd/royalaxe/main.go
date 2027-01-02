@@ -26,7 +26,7 @@ import (
 	"github.com/kangseung/royalaxe-linux/internal/web"
 )
 
-var version = "0.4.0-dev"
+var version = "0.5.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -42,6 +42,8 @@ func main() {
 		err = runProbe(args)
 	case "set-brightness":
 		err = runSetBrightness(args)
+	case "set-speed":
+		err = runSetSpeed(args)
 	case "keymap":
 		err = runKeymap(args)
 	case "serve":
@@ -69,6 +71,8 @@ Usage:
   royalaxe probe [-device hidrawN] [-json] Read firmware, battery and settings
   royalaxe set-brightness -value 1..4 -confirm [-target main|side] [-device id] [-json]
                                                One validated light-brightness write
+  royalaxe set-speed -value 0..4 -confirm [-device id] [-json]
+                                               One validated main-light speed write
   royalaxe keymap [-device id] [-json]       Read the 512-byte XL98 keymap
   royalaxe serve [-addr 127.0.0.1:8787] [-no-open] [-json]
                                                Start the local dashboard
@@ -395,6 +399,68 @@ func printSnapshot(s probe.Snapshot) {
 		fmt.Printf("写入能力: %s（实验性，仅限已验证的型号/固件）\n", strings.Join(s.WriteCapabilities, ", "))
 	}
 	fmt.Println("模式: 只读（未发送任何 SET 命令）")
+}
+
+func runSetSpeed(args []string) error {
+	fs := flag.NewFlagSet("set-speed", flag.ContinueOnError)
+	value := fs.Int("value", -1, "main-light speed, 0 through 4")
+	target := fs.String("target", "main", "only main is currently validated")
+	confirm := fs.Bool("confirm", false, "confirm this single main-light speed write")
+	device := fs.String("device", "", "hidraw node name or full device path")
+	asJSON := fs.Bool("json", false, "emit the post-write snapshot as JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if !*confirm {
+		return errors.New("refusing to write: this sends one main-light speed SET; rerun with -confirm only after reading the safety notes")
+	}
+	if *target != "main" {
+		return errors.New("only -target main speed is validated")
+	}
+	if *value < 0 || *value > 4 {
+		return errors.New("-value must be between 0 and 4")
+	}
+	items, err := candidateDevices()
+	if err != nil {
+		return err
+	}
+	var chosen *deviceJSON
+	for i := range items {
+		if *device == "" || *device == filepath.Base(items[i].Node) || *device == items[i].Node {
+			chosen = &items[i]
+			break
+		}
+	}
+	if chosen == nil {
+		return errors.New("no supported ROYALAXE vendor configuration interface found")
+	}
+	dev, err := hidraw.Open(chosen.Node)
+	if err != nil {
+		return err
+	}
+	defer dev.Close()
+	before := probe.ReadSnapshot(dev)
+	before.Path, before.DeviceName = chosen.Node, chosen.Name
+	control.AddCapabilities(&before)
+	if len(before.Errors) != 0 {
+		return fmt.Errorf("refusing to write: preflight reads failed: %v", before.Errors)
+	}
+	if !control.MainSpeedSupported(before) {
+		return fmt.Errorf("refusing to write: only XL98 firmware 0x0113 main-light speed is validated")
+	}
+	old := before.MainLight.Speed
+	after, err := control.SetMainSpeed(dev, &before, *value)
+	if err != nil {
+		return err
+	}
+	after.Path, after.DeviceName = chosen.Node, chosen.Name
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(after)
+	}
+	fmt.Printf("主灯速度已更新: %d -> %d（已等待、回读验证通过）\n", old, *value)
+	return nil
 }
 
 func valueOr(s, fallback string) string {

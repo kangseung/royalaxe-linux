@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — main-light speed validation
+
+- Validated main-light speed on XL98 firmware 0x0113: speed 2→3→2, preserving
+  mode, brightness, RGB and the side light. Each write uses the same BIT8
+  layout, three-second silence, sparse readiness check and readback.
+- Added `royalaxe set-speed -value 0..4 -confirm`, `/api/light/speed`, and a
+  main-light speed selector in the dashboard. `mainLight.speed` is reported only
+  for the validated model/firmware.
+- Added the XL98 speed frame test and sanitized hardware evidence.
+- Default remains read-only; writes require explicit opt-in and stay limited to
+  XL98 firmware 0x0113.
+
 ## 0.4.0 — side-light brightness validation
 
 - Validated side-light brightness through `SET_SLEDPARAM 0x08` on XL98 firmware

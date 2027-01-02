@@ -1,8 +1,8 @@
 # Contributing
 
-The default path is read-only. Two single-field writes are validated: XL98
-firmware 0x0113 main-light and side-light brightness. Keep them conservative
-and opt-in.
+The default path is read-only. Three single-field writes are validated: XL98
+firmware 0x0113 main-light brightness, side-light brightness and main-light
+speed. Keep them conservative and opt-in.
 
 1. Run `go test ./...` and `go vet ./...` before opening a pull request.
 2. Do not add a SET / reset / bootloader / firmware command unless it has

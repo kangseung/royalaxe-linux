@@ -54,6 +54,7 @@ func NewWithOptions(version string, opts Options) http.Handler {
 	h.mux.HandleFunc("/api/snapshot", h.snapshot)
 	h.mux.HandleFunc("/api/keymap", h.keymapReport)
 	h.mux.HandleFunc("/api/light/brightness", h.setBrightness)
+	h.mux.HandleFunc("/api/light/speed", h.setSpeed)
 	h.mux.HandleFunc("/api/healthz", h.health)
 	return noCache(h.mux)
 }
@@ -263,8 +264,8 @@ func (h *Handler) keymapReport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, keymap.BuildReport(matrix, profile, modelID, firmware))
 }
 
-// setBrightness is the only mutating endpoint. It accepts exactly one
-// validated main-light field and refuses all other shapes.
+// setBrightness accepts one validated main- or side-light brightness field
+// and refuses all other shapes.
 func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "POST only")
@@ -359,6 +360,93 @@ func (h *Handler) setBrightness(w http.ResponseWriter, r *http.Request) {
 		}
 		after, err = control.SetSideBrightness(dev, &before, *req.Brightness)
 	}
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	after.Path, after.DeviceName = hit.Node, hit.Name
+	control.AddCapabilities(&after)
+	writeJSON(w, http.StatusOK, after)
+}
+
+// setSpeed is the only other mutating endpoint: main-light speed on the
+// validated XL98 firmware. It keeps all other fields from the pre-write state.
+func (h *Handler) setSpeed(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	if !h.allowWrites {
+		writeError(w, http.StatusForbidden, "writes are disabled; serve --allow-experimental-writes is required")
+		return
+	}
+	if r.Header.Get("X-Royalaxe-Write") != "confirm" {
+		writeError(w, http.StatusForbidden, "missing write confirmation header")
+		return
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		writeError(w, http.StatusForbidden, "cross-origin writes are not allowed")
+		return
+	}
+	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req struct {
+		Node  string `json:"node"`
+		Speed *int   `json:"speed"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || req.Speed == nil {
+		writeError(w, http.StatusBadRequest, "body must be {\"node\":\"...\",\"speed\":0..4}")
+		return
+	}
+	if req.Node == "" || len(req.Node) > 2048 || strings.ContainsRune(req.Node, 0) {
+		writeError(w, http.StatusBadRequest, "invalid node")
+		return
+	}
+	if *req.Speed < 0 || *req.Speed > 4 {
+		writeError(w, http.StatusBadRequest, "speed must be between 0 and 4")
+		return
+	}
+	views, err := listDeviceViews()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	var hit *DeviceView
+	for i := range views {
+		if views[i].Node == req.Node {
+			hit = &views[i]
+			break
+		}
+	}
+	if hit == nil {
+		writeError(w, http.StatusNotFound, "device is not a current ROYALAXE configuration interface")
+		return
+	}
+	h.probeMu.Lock()
+	defer h.probeMu.Unlock()
+	dev, err := hidraw.Open(hit.Node)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	defer dev.Close()
+	before := probe.ReadSnapshot(dev)
+	before.Path, before.DeviceName = hit.Node, hit.Name
+	control.AddCapabilities(&before)
+	if len(before.Errors) != 0 {
+		writeError(w, http.StatusConflict, "refusing to write: preflight reads failed")
+		return
+	}
+	if !control.MainSpeedSupported(before) {
+		writeError(w, http.StatusConflict, "refusing to write: only XL98 firmware 0x0113 main-light speed is validated")
+		return
+	}
+	after, err := control.SetMainSpeed(dev, &before, *req.Speed)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return

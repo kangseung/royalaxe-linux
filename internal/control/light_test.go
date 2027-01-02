@@ -71,3 +71,23 @@ func TestCapabilityGateNeedsValidatedModelAndFirmware(t *testing.T) {
 		t.Fatal("missing light state was accepted")
 	}
 }
+
+func TestMainSpeedFrameChangesOnlySpeedByte(t *testing.T) {
+	light := probe.LightState{Mode: 6, Speed: 2, Brightness: 4, Option: 8, RGB: "#B4B4B4"}
+	frame, err := MainSpeedFrame(&light, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// mode 6, raw speed = 4-3 = 1, brightness 4, option 8, RGB unchanged
+	want := [9]byte{0x07, 0x06, 0x01, 0x04, 0x08, 0xb4, 0xb4, 0xb4, 0xc9}
+	for i := range want {
+		if frame[i] != want[i] {
+			t.Fatalf("frame[%d] = %#x, want %#x (frame header %x)", i, frame[i], want[i], frame[:9])
+		}
+	}
+	for _, bad := range []int{-1, 5} {
+		if _, err := MainSpeedFrame(&light, bad); err == nil {
+			t.Errorf("speed %d was accepted", bad)
+		}
+	}
+}
